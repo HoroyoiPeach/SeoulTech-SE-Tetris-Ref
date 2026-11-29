@@ -67,9 +67,11 @@ class BattleMessageCodecTest {
         var effect = new GameSnapshot.Effect("CROSS", 3,
             List.of(new GameSnapshot.OverlayCell(9, 19, " ", 0xffffffff)));
         var first = new GameSnapshot(10, 20, GameMode.ITEM, Difficulty.EASY, GamePhase.ACTIVE,
-            true, fixed, piece, piece, -1, -2, 17, 735, 9, 1, 1_000_000_000L, List.of(0, 19), null);
+            true, fixed, piece, piece, piece, false, -1, -2, 17, 735, 9, 1,
+            1_000_000_000L, List.of(0, 19), null);
         var second = new GameSnapshot(10, 20, GameMode.ITEM, Difficulty.EASY, GamePhase.RESOLVING,
-            false, fixed, null, piece, null, null, null, 1200, 11, 2, 900_000_000L, List.of(4), effect);
+            false, fixed, null, piece, null, true, null, null, null, 1200, 11, 2,
+            900_000_000L, List.of(4), effect);
         boolean[] holes = new boolean[10];
         holes[0] = true;
         holes[9] = true;
@@ -86,9 +88,13 @@ class BattleMessageCodecTest {
         byte[] ready = Base64.getDecoder().decode(BattleMessageCodec.encode(new BattleMessage.Ready(1)));
         assertRejected(Arrays.copyOf(ready, ready.length - 1));
         assertRejected(Arrays.copyOf(ready, ready.length + 1));
-        ready[0] = 2;
-        assertRejected(ready);
         ready[0] = 1;
+        IllegalArgumentException version = assertThrows(IllegalArgumentException.class,
+            () -> BattleMessageCodec.decode(Base64.getEncoder().encodeToString(ready)));
+        assertEquals("Unknown match version", version.getMessage());
+        ready[0] = 3;
+        assertRejected(ready);
+        ready[0] = 2;
         ready[9] = 'X';
         assertRejected(ready);
         ready[9] = 'R';
