@@ -216,6 +216,15 @@ public final class LocalBattleDesktopSmoke {
                     && named(battle, "player2Incoming") != null,
                 mode + " battle must show both incoming-attack previews");
 
+            var firstPiece = player1.snapshot().current();
+            var secondPiece = player2.snapshot().current();
+            key(battle, Maincontainer.HOLD);
+            check(firstPiece.equals(player1.snapshot().held()) && player2.snapshot().held() == null,
+                mode + " first player must have an independent hold slot");
+            key(battle, KeyEvent.VK_Q);
+            check(secondPiece.equals(player2.snapshot().held()) && firstPiece.equals(player1.snapshot().held()),
+                mode + " second player must use their own hold key");
+
             int player1X = player1.snapshot().x();
             int player2X = player2.snapshot().x();
             key(battle, Maincontainer.LEFT);

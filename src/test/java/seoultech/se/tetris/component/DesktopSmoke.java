@@ -144,6 +144,14 @@ public final class DesktopSmoke {
         key(game, Maincontainer.DOWN);
         check(controller.snapshot().y() == originalY + 1 && controller.snapshot().score() == 1,
             palette + " representative game must accept synthetic movement");
+        var beforeHold = controller.snapshot();
+        key(game, Maincontainer.HOLD);
+        check(beforeHold.current().equals(controller.snapshot().held())
+                && beforeHold.next().equals(controller.snapshot().current()),
+            mode + " must store the active piece and play the preview");
+        key(game, Maincontainer.HOLD);
+        check(!controller.snapshot().holdAvailable() && beforeHold.current().equals(controller.snapshot().held()),
+            "a repeated hold key must not swap again before lock");
         capture(frame, evidence.resolve(screenshot));
         key(game, KeyEvent.VK_ESCAPE);
         check(game.getParent() == null && !controller.timer().isRunning(),

@@ -77,6 +77,12 @@ final class P2PDesktopSmoke {
             });
             await("one key moves one column on both boards", () ->
                 board(host, "opponentBoard").snapshot().x() == x - 1 && board(guest, "ownBoard").snapshot().x() == x - 1);
+            var guestPiece = onEdt(() -> board(guest, "ownBoard").snapshot().current());
+            onEdt(() -> { press(named(guest, "p2pMatch"), Maincontainer.HOLD); return null; });
+            await("guest HOLD on both windows", () ->
+                guestPiece.equals(board(host, "opponentBoard").snapshot().held())
+                && guestPiece.equals(board(guest, "ownBoard").snapshot().held())
+                && board(host, "ownBoard").snapshot().held() == null);
             onEdt(() -> { capture(host, evidence.resolve("p2p-match.png")); return null; });
             for (int i = 0; i < 40 && onEdt(() -> named(guest, "p2pMatch") != null); i++) {
                 onEdt(() -> {
