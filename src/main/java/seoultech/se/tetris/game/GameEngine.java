@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
-import seoultech.se.tetris.GameMode;
 import seoultech.se.tetris.attack.AttackEvent;
 import seoultech.se.tetris.attack.AttackRow;
 import seoultech.se.tetris.attack.AttackRules;
@@ -207,7 +206,7 @@ public final class GameEngine {
     }
 
     private Block nextQueuedBlock() {
-        if (config.mode() == GameMode.ITEM && state.pendingItems > 0) {
+        if (config.mode().hasItems() && state.pendingItems > 0) {
             state.pendingItems--;
             return requireFresh(blocks.nextItemBlock());
         }
@@ -271,8 +270,9 @@ public final class GameEngine {
         LockResolution resolution = new LockResolution(turnId, batches,
             AttackRules.fromClearBatches(batches), state.score,
             state.clearedLines, state.level);
-        if (config.mode() == GameMode.ITEM) {
-            state.pendingItems += state.clearedLines / 10 - clearedBefore / 10;
+        if (config.mode().hasItems()) {
+            int interval = config.mode().itemInterval();
+            state.pendingItems += state.clearedLines / interval - clearedBefore / interval;
         }
         state.pendingLock = resolution;
         state.current = null;

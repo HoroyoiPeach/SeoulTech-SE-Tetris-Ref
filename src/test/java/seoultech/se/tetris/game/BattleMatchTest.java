@@ -138,12 +138,13 @@ class BattleMatchTest {
         return fixture;
     }
 
-    @Test
-    void itemOnlyRowsNeverBecomeAnAttack() {
-        GameEngineFixture first = new GameEngineFixture(config(GameMode.ITEM), new OBlock());
+    @ParameterizedTest
+    @EnumSource(value = GameMode.class, names = {"ITEM", "ITEM_RUSH"})
+    void itemOnlyRowsNeverBecomeAnAttack(GameMode mode) {
+        GameEngineFixture first = new GameEngineFixture(config(mode), new OBlock());
         first.seed(new CrossBlock(), new OBlock(), 3, 18);
-        GameEngineFixture second = activeTarget(GameMode.ITEM);
-        BattleMatch match = match(first, second, GameMode.ITEM, new AtomicLong());
+        GameEngineFixture second = activeTarget(mode);
+        BattleMatch match = match(first, second, mode, new AtomicLong());
         match.start();
 
         match.handle(PlayerSide.FIRST, GameCommand.HARD_DROP);
