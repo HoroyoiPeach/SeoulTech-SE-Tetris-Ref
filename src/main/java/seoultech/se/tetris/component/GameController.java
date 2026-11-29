@@ -96,6 +96,8 @@ public final class GameController {
             dispatch(GameCommand.ROTATE);
         } else if (keyCode == Maincontainer.HARD_DROP) {
             dispatch(GameCommand.HARD_DROP);
+        } else if (keyCode == Maincontainer.HOLD) {
+            dispatch(GameCommand.HOLD);
         } else if (keyCode == Maincontainer.PAUSE) {
             dispatch(GameCommand.TOGGLE_PAUSE);
         }
@@ -243,6 +245,6 @@ public final class GameController {
     private static boolean isConfiguredGameKey(int keyCode) {
         return keyCode == Maincontainer.DOWN || keyCode == Maincontainer.RIGHT
             || keyCode == Maincontainer.LEFT || keyCode == Maincontainer.ROTATE
-            || keyCode == Maincontainer.HARD_DROP || keyCode == Maincontainer.PAUSE;
+            || keyCode == Maincontainer.HARD_DROP || keyCode == Maincontainer.PAUSE || keyCode == Maincontainer.HOLD;
     }
 }

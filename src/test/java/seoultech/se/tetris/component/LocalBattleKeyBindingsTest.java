@@ -27,9 +27,11 @@ class LocalBattleKeyBindingsTest {
             HashSet<Integer> all = new HashSet<>(keys.first().keySet());
             all.add(keys.pauseKey());
             assertTrue(keys.second().keySet().stream().noneMatch(all::contains));
-            assertEquals(5, new HashSet<>(keys.second().values()).size());
+            assertEquals(6, new HashSet<>(keys.second().values()).size());
             assertTrue(keys.firstCommand(KeyEvent.VK_A).filter(GameCommand.LEFT::equals).isPresent());
             assertTrue(keys.isPause(KeyEvent.VK_P));
+            assertEquals(GameCommand.HOLD, keys.firstCommand(Maincontainer.HOLD).orElseThrow());
+            assertEquals(GameCommand.HOLD, keys.secondCommand(KeyEvent.VK_Q).orElseThrow());
             assertFalse(keys.secondSummary().isBlank());
             assertFalse(keys.firstSummary().isBlank());
         } finally {
@@ -69,7 +71,7 @@ class LocalBattleKeyBindingsTest {
             Maincontainer.PAUSE = KeyEvent.VK_P;
             Maincontainer.HARD_DROP = KeyEvent.VK_SPACE;
             LocalBattleKeyBindings keys = LocalBattleKeyBindings.configured();
-            assertEquals(5, keys.second().size());
+            assertEquals(6, keys.second().size());
             assertTrue(keys.second().keySet().stream().noneMatch(keys.first().keySet()::contains));
         } finally {
             Maincontainer.ROTATE = original[0];

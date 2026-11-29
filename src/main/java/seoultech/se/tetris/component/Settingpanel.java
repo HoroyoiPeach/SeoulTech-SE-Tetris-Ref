@@ -274,6 +274,11 @@ public class Settingpanel extends JPanel{
                 }
             };
             keyMenu.add(keyList, hardDropOption);
+            keyMenu.add(keyList, new OptionButton("Hold: ", KeyEvent.getKeyText(currentKey[6])) {
+                @Override protected void isPressed() {
+                    changeKey(keyMenu.selectedIndex());
+                }
+            });
 
             exitOption = new OptionButton("Save and Exit", null) {
                 @Override 

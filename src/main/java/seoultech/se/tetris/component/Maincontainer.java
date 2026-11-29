@@ -30,6 +30,7 @@ public class Maincontainer extends JFrame{
     protected static int RIGHT = 39;
     protected static int PAUSE = 80;
     protected static int HARD_DROP = 32;
+    protected static int HOLD = KeyEvent.VK_C;
     protected static String colorPalette = "Normal"; // Normal, Protanopia, Deuteranopia, Tritanopia 중 선택한 색상 모드
     private Difficulty difficulty = Difficulty.NORMAL;
     private int timeLimitSeconds = 180;
@@ -265,6 +266,7 @@ public class Maincontainer extends JFrame{
         // key
         Integer[] keys = setting.getKeyCodes();
         ROTATE = keys[0]; DOWN = keys[1]; LEFT = keys[2]; RIGHT = keys[3]; PAUSE = keys[4]; HARD_DROP = keys[5];
+        HOLD = keys[6];
         // colorBlind
         colorPalette = setting.getColorPalette();
         // difficulty
@@ -408,7 +410,7 @@ public class Maincontainer extends JFrame{
         - 만약 추가나 변경이 필요할 경우, isValidKeySetting()을 고쳐주시길 바랍니다.
         3. 설정 값이 추가 되었다면, 이를 반영해야하는 내용을 maincontainer의 applySetting()에 처리 방법을 기재해 주시길 바람
         */
-        private static final String[] KEY_NAMES = {"ROTATE", "DOWN", "LEFT", "RIGHT", "PAUSE", "HARD_DROP"};
+        private static final String[] KEY_NAMES = {"ROTATE", "DOWN", "LEFT", "RIGHT", "PAUSE", "HARD_DROP", "HOLD"};
         private LinkedHashMap<String, SettingComponent> currentSettingMap;
         private static final LinkedHashMap<String, ArrayList<String>> validSettingMap = new LinkedHashMap<>(Map.of(
             "windowSize", new ArrayList<>(List.of("600X500","750X625","900X750")),
@@ -478,8 +480,14 @@ public class Maincontainer extends JFrame{
         }
 
         protected void updateKeyCodes(Integer[] keys) {
+            int count = keys.length;
+            if (count != 6 && count != KEY_NAMES.length) {
+                throw new IllegalArgumentException("Expected six or seven key bindings");
+            }
             StringBuilder value = new StringBuilder();
-            for (int i = 0; i < KEY_NAMES.length; i++) {
+            // Legacy settings represent the implicit, collision-free Hold key with six entries.
+            if (count == KEY_NAMES.length && keys[6] == defaultHoldKey(keys)) count--;
+            for (int i = 0; i < count; i++) {
                 if (i > 0) value.append(',');
                 value.append(KEY_NAMES[i]).append('=').append(keys[i]);
             }
@@ -488,16 +496,26 @@ public class Maincontainer extends JFrame{
 
         private Integer[] parseKeyCodes(String value) {
             String[] parts = value.split(",", -1);
-            if (parts.length != KEY_NAMES.length) throw new IllegalArgumentException("Expected six key bindings");
+            if (parts.length != 6 && parts.length != KEY_NAMES.length) {
+                throw new IllegalArgumentException("Expected six or seven key bindings");
+            }
             Integer[] keys = new Integer[KEY_NAMES.length];
-            for (int i = 0; i < KEY_NAMES.length; i++) {
+            for (int i = 0; i < parts.length; i++) {
                 String[] keyValue = parts[i].split("=", -1);
                 if (keyValue.length != 2 || !keyValue[0].equals(KEY_NAMES[i])) {
                     throw new IllegalArgumentException("Unexpected key binding: " + parts[i]);
                 }
                 keys[i] = Integer.parseInt(keyValue[1]);
             }
+            if (parts.length == 6) keys[6] = defaultHoldKey(keys);
             return keys;
+        }
+
+        private static int defaultHoldKey(Integer[] keys) {
+            var existing = Arrays.asList(keys).subList(0, 6);
+            int key = KeyEvent.VK_C;
+            while (existing.contains(key)) key++;
+            return key;
         }
 
         private void decodeSetting() {
