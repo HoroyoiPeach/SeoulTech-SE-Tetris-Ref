@@ -92,7 +92,7 @@ public final class Board extends JComponent {
     }
 
     private void drawBorder(Graphics2D g, FontMetrics metrics, int lineHeight) {
-        g.setColor(ArcadeTheme.line());
+        g.setColor(ArcadeTheme.muted().darker());
         String horizontal = "X".repeat(BORDER_COLUMNS);
         drawText(g, metrics, horizontal, 0, 0, lineHeight);
         for (int row = 0; row < snapshot.height(); row++) {

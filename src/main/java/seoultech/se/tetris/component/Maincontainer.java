@@ -16,6 +16,8 @@ import java.util.List;
 import seoultech.se.tetris.Difficulty;
 import seoultech.se.tetris.GameMode;
 import seoultech.se.tetris.network.P2PBattleSession;
+import seoultech.se.tetris.audio.GameAudio;
+import seoultech.se.tetris.audio.GameAudio.Effect;
 
 // 창을 구성하는 클래스입니다.
 public class Maincontainer extends JFrame{
@@ -68,6 +70,7 @@ public class Maincontainer extends JFrame{
     }
 
     protected void exitStartEnterGame(String gameMode) { // 시작화면에서 시작 버튼을 눌러 게임화면으로 들어감을 알리는 메소드
+        audio().play(Effect.START);
         gamePanel = new Gamepanel(this, gameMode); // Gamepanel 객체 생성 및 container 객체 넘겨주기
         mainPanel.add(gamePanel, "GameScreen"); // mainPanel에 gamePanel 추가
         mainPanel.remove(startPanel); // 게임 화면으로 전환하면서 시작 화면을 루트 패널에서 제거한다.
@@ -159,6 +162,8 @@ public class Maincontainer extends JFrame{
     }
 
     private void handleP2PPhase(P2PBattleSession.Phase phase) {
+        if (phase == P2PBattleSession.Phase.PLAYING) audio().play(Effect.START);
+        if (phase == P2PBattleSession.Phase.RESULT) audio().play(Effect.GAME_OVER);
         sizeWindowForGame(phase == P2PBattleSession.Phase.PLAYING);
         if (phase != P2PBattleSession.Phase.SETUP || !p2pSubpageVisible) return;
         p2pSubpageVisible = false;
@@ -179,6 +184,7 @@ public class Maincontainer extends JFrame{
     }
 
     private void enterLocalBattle(GameMode mode) {
+        audio().play(Effect.START);
         localBattlePanel = new LocalBattlePanel(this, mode, this::returnFromLocalBattle);
         showBattleCard(localBattlePanel, "LocalBattle");
         localBattlePanel.startMatch();
@@ -262,6 +268,7 @@ public class Maincontainer extends JFrame{
         // difficulty
         difficulty = Difficulty.parse(setting.getDifficulty()).orElse(Difficulty.NORMAL);
         timeLimitSeconds = Integer.parseInt(setting.getTimeLimitSeconds());
+        audio().setEnabled("On".equals(setting.getSound()));
 
         mainPanel.setBackground(Color.BLACK);
         mainPanel.setOpaque(true);
@@ -316,6 +323,7 @@ public class Maincontainer extends JFrame{
         return difficulty == null ? Difficulty.NORMAL : difficulty;
     }
     public int getTimeLimitSeconds() { return timeLimitSeconds; }
+    GameAudio audio() { return GameAudio.shared(); }
 
     protected void setDifficulty(Difficulty difficulty) {
         this.difficulty = difficulty == null ? Difficulty.NORMAL : difficulty;
@@ -383,7 +391,8 @@ public class Maincontainer extends JFrame{
             "resetScore", new ArrayList<>(List.of("false")),
             "colorBlind", new ArrayList<>(List.of("Normal","Protanopia","Deuteranopia","Tritanopia")),
             "difficulty", new ArrayList<>(List.of("Easy","Normal","Hard")),
-            "timeLimitSeconds", new ArrayList<>(List.of("60","180","300"))
+            "timeLimitSeconds", new ArrayList<>(List.of("60","180","300")),
+            "sound", new ArrayList<>(List.of("On","Off"))
         ));
 
         public Setting() {
@@ -426,6 +435,15 @@ public class Maincontainer extends JFrame{
         protected String nextTimeLimitSeconds() {
             currentSettingMap.get("timeLimitSeconds").changeSetting();
             return getTimeLimitSeconds();
+        }
+
+        protected String getSound() {
+            return currentSettingMap.get("sound").getCurrentSetting();
+        }
+
+        protected String nextSound() {
+            currentSettingMap.get("sound").changeSetting();
+            return getSound();
         }
 
         // 문자열에서 새 배열을 만들므로 화면의 편집이 저장된 값에 전파되지 않는다.

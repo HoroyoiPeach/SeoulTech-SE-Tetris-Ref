@@ -1,10 +1,9 @@
 package seoultech.se.tetris.component;
 
-import static seoultech.se.tetris.component.Maincontainer.changeColor;
-
-import java.awt.Color;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.AbstractAction;
@@ -33,11 +32,14 @@ final class P2PResultView extends JPanel {
         super(new GridLayout(5, 1, 0, 10));
         setName("p2pResultView");
         setOpaque(false);
+        setBorder(javax.swing.BorderFactory.createEmptyBorder(26, 32, 26, 32));
         outcome.setName("matchOutcome");
         score.setName("matchResultScore");
         readiness.setName("matchResultReadiness");
         continueButton.setName("resultContinueButton");
         disconnectButton.setName("resultDisconnectButton");
+        MenuButtons.styleActionButton(continueButton);
+        MenuButtons.styleActionButton(disconnectButton);
         continueButton.setFocusable(true);
         disconnectButton.setFocusable(true);
         continueButton.setFocusPainted(true);
@@ -63,6 +65,11 @@ final class P2PResultView extends JPanel {
         }
         MatchDecision decision = view.match().decision().orElseThrow();
         outcome.setText(outcomeText(decision.outcome(), view.host()));
+        outcome.setForeground(switch (outcome.getText()) {
+            case "YOU WIN" -> BattleChrome.cyan();
+            case "YOU LOSE" -> BattleChrome.alert();
+            default -> BattleChrome.gold();
+        });
         int ownScore = view.host() ? decision.localScore() : decision.remoteScore();
         int opponentScore = view.host() ? decision.remoteScore() : decision.localScore();
         score.setText("YOU " + ownScore + "   ·   OPPONENT " + opponentScore);
@@ -80,11 +87,16 @@ final class P2PResultView extends JPanel {
     }
 
     void refreshTheme() {
-        Color foreground = changeColor(Color.DARK_GRAY);
-        outcome.setForeground(foreground);
-        score.setForeground(foreground);
-        readiness.setForeground(foreground);
+        score.setForeground(BattleChrome.text());
+        readiness.setForeground(BattleChrome.muted());
         repaint();
+    }
+
+    @Override protected void paintComponent(Graphics graphics) {
+        Graphics2D copy = (Graphics2D) graphics.create();
+        BattleChrome.paintCard(copy, getWidth(), getHeight(), BattleChrome.cyan(), false);
+        copy.dispose();
+        super.paintComponent(graphics);
     }
 
     private static String outcomeText(MatchOutcome result, boolean host) {
@@ -104,7 +116,7 @@ final class P2PResultView extends JPanel {
     private static JLabel label(String text, int size) {
         JLabel label = new JLabel(text, SwingConstants.CENTER);
         label.setFont(new Font(Font.MONOSPACED, Font.BOLD, size));
-        label.setForeground(changeColor(Color.DARK_GRAY));
+        label.setForeground(BattleChrome.text());
         return label;
     }
 }

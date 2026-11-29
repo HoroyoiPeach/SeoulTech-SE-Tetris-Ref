@@ -115,6 +115,7 @@ public final class DesktopFocusSmoke {
         if (swingInput) {
             mouse(component, MouseEvent.MOUSE_PRESSED, target);
             mouse(component, MouseEvent.MOUSE_RELEASED, target);
+            if (onEdt(component::isShowing)) mouse(component, MouseEvent.MOUSE_CLICKED, target);
             settleFocus(robot);
         } else {
             robot.mouseMove(target.x, target.y);

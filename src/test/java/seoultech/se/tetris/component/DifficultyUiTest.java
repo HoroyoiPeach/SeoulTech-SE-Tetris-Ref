@@ -57,7 +57,7 @@ class DifficultyUiTest {
         TestMaincontainer owner = owner();
         Settingpanel settings = new Settingpanel(owner);
 
-        assertEquals(8, menuSize(settings));
+        assertEquals(9, menuSize(settings));
         assertEquals("Difficulty: ", label(settings, "Difficulty: ").getText());
         assertEquals("Easy", label(settings, "Easy").getText());
 
@@ -68,6 +68,7 @@ class DifficultyUiTest {
             assertEquals(difficulty, label(settings, difficulty).getText());
         }
 
+        press(settings, KeyEvent.VK_DOWN);
         press(settings, KeyEvent.VK_DOWN);
         press(settings, KeyEvent.VK_DOWN);
         press(settings, KeyEvent.VK_DOWN);

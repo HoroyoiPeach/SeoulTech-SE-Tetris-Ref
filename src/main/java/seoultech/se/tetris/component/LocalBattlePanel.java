@@ -1,10 +1,9 @@
 package seoultech.se.tetris.component;
 
-import static seoultech.se.tetris.component.Maincontainer.changeColor;
-
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
@@ -27,6 +26,8 @@ import seoultech.se.tetris.game.GameCommand;
 import seoultech.se.tetris.game.GameConfig;
 import seoultech.se.tetris.game.MatchDecision;
 import seoultech.se.tetris.game.PlayerSide;
+import seoultech.se.tetris.audio.GameAudio;
+import seoultech.se.tetris.audio.GameAudio.Effect;
 
 /** One-window local battle screen backed by the transport-neutral match model. */
 public final class LocalBattlePanel extends JPanel {
@@ -50,20 +51,30 @@ public final class LocalBattlePanel extends JPanel {
     private long lastAdvanceNanos;
     private long timerGeneration;
     private boolean running;
+    private final GameAudio audio;
+    private boolean resultSoundPlayed;
+    private int publishedFirstLines;
+    private int publishedSecondLines;
 
     public LocalBattlePanel(Maincontainer owner, GameMode mode, Runnable onMenu) {
         this(Objects.requireNonNull(owner, "owner").getDifficulty(), owner.getTimeLimitSeconds(),
-            mode, onMenu, System::nanoTime);
+            mode, onMenu, System::nanoTime, owner.audio());
     }
 
     LocalBattlePanel(Difficulty difficulty, int timeLimitSeconds, GameMode mode, Runnable onMenu,
             LongSupplier nanoTime) {
+        this(difficulty, timeLimitSeconds, mode, onMenu, nanoTime, GameAudio.shared());
+    }
+
+    private LocalBattlePanel(Difficulty difficulty, int timeLimitSeconds, GameMode mode, Runnable onMenu,
+            LongSupplier nanoTime, GameAudio audio) {
         super(new BorderLayout(6, 6));
         setName("localBattlePanel");
-        setBackground(changeColor(Color.LIGHT_GRAY));
-        setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+        setOpaque(false);
+        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
         this.onMenu = Objects.requireNonNull(onMenu, "onMenu");
+        this.audio = Objects.requireNonNull(audio, "audio");
         GameMode safeMode = Objects.requireNonNull(mode, "mode");
         Difficulty safeDifficulty = Objects.requireNonNull(difficulty, "difficulty");
         if (timeLimitSeconds <= 0) throw new IllegalArgumentException("timeLimitSeconds must be positive");
@@ -89,21 +100,21 @@ public final class LocalBattlePanel extends JPanel {
     }
 
     private JPanel header(GameMode mode) {
-        JPanel header = new JPanel(new GridLayout(3, 1, 0, 1));
+        JPanel header = new JPanel(new BorderLayout(8, 2));
         header.setOpaque(false);
         JLabel title = new JLabel("LOCAL BATTLE · " + mode.displayName().toUpperCase(),
             SwingConstants.CENTER);
         title.setFont(new Font(Font.MONOSPACED, Font.BOLD, 18));
-        title.setForeground(changeColor(Color.DARK_GRAY));
+        title.setForeground(BattleChrome.text());
         time.setName("matchTime");
         time.setFont(new Font(Font.MONOSPACED, Font.BOLD, 14));
-        time.setForeground(changeColor(Color.RED));
+        time.setForeground(BattleChrome.gold());
         result.setName("matchResult");
         result.setFont(new Font(Font.MONOSPACED, Font.BOLD, 17));
-        result.setForeground(changeColor(Color.RED));
-        header.add(title);
-        header.add(time);
-        header.add(result);
+        result.setForeground(BattleChrome.cyan());
+        header.add(title, BorderLayout.CENTER);
+        header.add(time, BorderLayout.EAST);
+        header.add(result, BorderLayout.SOUTH);
         return header;
     }
 
@@ -136,8 +147,15 @@ public final class LocalBattlePanel extends JPanel {
     private static JLabel controlLabel(String text) {
         JLabel label = new JLabel(text);
         label.setFont(new Font(Font.MONOSPACED, Font.BOLD, 10));
-        label.setForeground(changeColor(Color.DARK_GRAY));
+        label.setForeground(BattleChrome.muted());
         return label;
+    }
+
+    @Override protected void paintComponent(Graphics graphics) {
+        Graphics2D copy = (Graphics2D) graphics.create();
+        BattleChrome.paintScreen(copy, getWidth(), getHeight());
+        copy.dispose();
+        super.paintComponent(graphics);
     }
 
     public void startMatch() {
@@ -175,12 +193,18 @@ public final class LocalBattlePanel extends JPanel {
         }
         var firstCommand = keys.firstCommand(keyCode);
         if (firstCommand.isPresent()) {
-            consume(match.handle(PlayerSide.FIRST, firstCommand.orElseThrow()));
+            GameCommand command = firstCommand.orElseThrow();
+            BattleMatchUpdate update = match.handle(PlayerSide.FIRST, command);
+            boolean majorEffectPlayed = consume(update);
+            playCommandResult(command, majorEffectPlayed);
             return;
         }
         var secondCommand = keys.secondCommand(keyCode);
         if (secondCommand.isPresent()) {
-            consume(match.handle(PlayerSide.SECOND, secondCommand.orElseThrow()));
+            GameCommand command = secondCommand.orElseThrow();
+            BattleMatchUpdate update = match.handle(PlayerSide.SECOND, command);
+            boolean majorEffectPlayed = consume(update);
+            playCommandResult(command, majorEffectPlayed);
             return;
         }
         if (keyCode == KeyEvent.VK_ESCAPE) returnToMenu();
@@ -203,7 +227,11 @@ public final class LocalBattlePanel extends JPanel {
     private void resetMatch() {
         match = new BattleMatch(matchConfig, timeLimit, nanoTime);
         result.setText(" ");
+        result.setVisible(false);
         newMatch.setEnabled(false);
+        resultSoundPlayed = false;
+        publishedFirstLines = 0;
+        publishedSecondLines = 0;
         publish(match.snapshot());
     }
 
@@ -230,17 +258,31 @@ public final class LocalBattlePanel extends JPanel {
         consume(match.advance(elapsed));
     }
 
-    private void consume(BattleMatchUpdate update) {
+    private boolean consume(BattleMatchUpdate update) {
+        boolean clearedLines = update.snapshot().first().clearedLines() > publishedFirstLines
+            || update.snapshot().second().clearedLines() > publishedSecondLines;
         publish(update.snapshot());
         if (update.snapshot().decision().isPresent() || update.snapshot().stopped()) {
+            if (!resultSoundPlayed && update.snapshot().decision().isPresent()) {
+                resultSoundPlayed = true;
+                audio.play(Effect.GAME_OVER);
+            }
             running = false;
             cancelTimer();
-            return;
+            return update.snapshot().decision().isPresent();
         }
+        if (clearedLines) audio.play(Effect.CLEAR);
         schedule(update.nextWakeupNanos());
+        return clearedLines;
+    }
+
+    private void playCommandResult(GameCommand command, boolean majorEffectPlayed) {
+        if (!majorEffectPlayed) audio.play(command == GameCommand.HARD_DROP ? Effect.DROP : Effect.MOVE);
     }
 
     private void publish(BattleMatchSnapshot snapshot) {
+        publishedFirstLines = snapshot.first().clearedLines();
+        publishedSecondLines = snapshot.second().clearedLines();
         firstView.show(snapshot.first(), snapshot.firstPendingAttackRows());
         secondView.show(snapshot.second(), snapshot.secondPendingAttackRows());
         String pauseHint = !snapshot.stopped() && snapshot.first().paused() ? "PAUSED · ENTER FOR MENU" : "";
@@ -257,6 +299,7 @@ public final class LocalBattlePanel extends JPanel {
     }
 
     private void showDecision(MatchDecision decision) {
+        result.setVisible(true);
         result.setText(switch (decision.outcome()) {
             case LOCAL_WIN -> "PLAYER 1 WINS · ENTER OR NEW MATCH";
             case REMOTE_WIN -> "PLAYER 2 WINS · ENTER OR NEW MATCH";

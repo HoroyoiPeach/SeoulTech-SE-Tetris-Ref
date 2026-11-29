@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import javax.swing.JButton;
 import javax.swing.JTextField;
+import javax.swing.JLabel;
 
 import static seoultech.se.tetris.component.LocalBattleDesktopSmoke.capture;
 import static seoultech.se.tetris.component.LocalBattleDesktopSmoke.onEdt;
@@ -46,11 +47,8 @@ final class P2PDesktopSmoke {
             await("connected settings", () -> find(host, c -> c instanceof Settingpanel) != null);
             onEdt(() -> {
                 Component settings = find(host, c -> c instanceof Settingpanel);
-                for (int i = 0; i < 5; i++) press(settings, KeyEvent.VK_DOWN);
-                press(settings, KeyEvent.VK_ENTER); // Change the host time limit.
-                press(settings, KeyEvent.VK_DOWN);
-                press(settings, KeyEvent.VK_DOWN);
-                press(settings, KeyEvent.VK_ENTER); // Save and Exit.
+                activateSetting(settings, "Time Limit (sec): ");
+                activateSetting(settings, "Save and Exit");
                 return null;
             });
             await("menu after saving settings", () -> menu(host) != null);
@@ -148,6 +146,20 @@ final class P2PDesktopSmoke {
             }
         }
         return null;
+    }
+
+    private static void activateSetting(Component settings, String text) {
+        Component label = find(settings, c -> c instanceof JLabel option && text.equals(option.getText()));
+        check(label != null, "missing setting: " + text);
+        // The selected row is opaque. Navigate through the actual settings key listener.
+        for (int step = 0; step < 12; step++) {
+            if (label.getParent().isOpaque()) {
+                press(settings, KeyEvent.VK_ENTER);
+                return;
+            }
+            press(settings, KeyEvent.VK_DOWN);
+        }
+        throw new AssertionError("unreachable setting: " + text);
     }
 
     private static void await(String label, Callable<Boolean> condition) throws Exception {

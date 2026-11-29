@@ -17,6 +17,7 @@ import seoultech.se.tetris.game.GamePhase;
 import seoultech.se.tetris.game.GameSnapshot;
 import seoultech.se.tetris.game.GameUpdate;
 import seoultech.se.tetris.game.MatchClock;
+import seoultech.se.tetris.audio.GameAudio.Effect;
 
 /** Serializes input, elapsed time, engine updates, and immutable UI publication on the EDT. */
 public final class GameController {
@@ -105,7 +106,9 @@ public final class GameController {
         if (!started || stopped) return;
         if (advanceToNow(false)) return;
         if (expireIfNeeded(clock.getAsLong())) return;
-        consume(engine.handle(command), true);
+        boolean majorEffectPlayed = consume(engine.handle(command), true);
+        if (!majorEffectPlayed && command == GameCommand.HARD_DROP) gamepanel.audio().play(Effect.DROP);
+        else if (!majorEffectPlayed && command != GameCommand.TOGGLE_PAUSE) gamepanel.audio().play(Effect.MOVE);
     }
 
     GameEngine engine() {
@@ -158,23 +161,27 @@ public final class GameController {
         return stopped || snapshot().phase() == GamePhase.GAME_OVER;
     }
 
-    private void consume(GameUpdate update, boolean schedule) {
+    private boolean consume(GameUpdate update, boolean schedule) {
         GameUpdate displayed = Objects.requireNonNull(update, "update");
+        boolean clearedLines = false;
         if (displayed.lockResolution().isPresent()) {
             var resolution = displayed.lockResolution().orElseThrow();
-            publishCompletedLines(resolution.clearBatches());
+            clearedLines = publishCompletedLines(resolution.clearBatches());
             resolution.attack().ifPresent(attackSink);
             displayed = engine.continueAfterLock(resolution.turnId());
         }
         publish(displayed.snapshot());
         if (displayed.gameEnd().isPresent() && !gameOverPublished) {
             gameOverPublished = true;
+            gamepanel.audio().play(Effect.GAME_OVER);
             cancelTimer();
             battleEvents.localTopOut(displayed.snapshot().score());
             gamepanel.gameOver();
-            return;
+            return true;
         }
+        if (clearedLines) gamepanel.audio().play(Effect.CLEAR);
         if (schedule && !stopped) schedule(displayed.nextWakeupNanos());
+        return clearedLines;
     }
 
     private void publish(GameSnapshot snapshot) {
@@ -218,17 +225,19 @@ public final class GameController {
         cancelTimer();
         GameUpdate stoppedUpdate = engine.stop();
         publish(stoppedUpdate.snapshot());
+        gamepanel.audio().play(Effect.GAME_OVER);
         battleEvents.timeExpired(stoppedUpdate.snapshot().score());
         gamepanel.gameOver("Time Up");
         return true;
     }
 
-    private void publishCompletedLines(List<ClearBatch> batches) {
+    private boolean publishCompletedLines(List<ClearBatch> batches) {
         int completedLines = batches.stream()
             .filter(batch -> batch.cause() == ClearBatch.Cause.COMPLETED_ROWS)
             .mapToInt(batch -> batch.rows().size())
             .sum();
         if (completedLines > 0) battleEvents.linesCleared(completedLines);
+        return completedLines > 0;
     }
 
     private static boolean isConfiguredGameKey(int keyCode) {
