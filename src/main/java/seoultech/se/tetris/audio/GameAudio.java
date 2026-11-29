@@ -50,6 +50,7 @@ public final class GameAudio implements AutoCloseable {
     private final ExecutorService effects = Executors.newSingleThreadExecutor(runnable ->
         Thread.ofPlatform().daemon().name("tetris-effects").unstarted(runnable));
     private final Thread musicThread;
+    private volatile SourceDataLine effectLine;
 
     private GameAudio() {
         this(!GraphicsEnvironment.isHeadless());
@@ -150,12 +151,18 @@ public final class GameAudio implements AutoCloseable {
     }
 
     private void playBytes(byte[] bytes) {
-        try (SourceDataLine line = openLine()) {
-            line.start();
+        try {
+            SourceDataLine line = effectLine;
+            if (line == null || !line.isOpen()) {
+                line = openLine();
+                line.start();
+                effectLine = line;
+            }
             line.write(bytes, 0, bytes.length);
-            line.drain();
         } catch (Exception ignored) {
             available.set(false);
+            closeLine(effectLine);
+            effectLine = null;
         }
     }
 
@@ -213,5 +220,12 @@ public final class GameAudio implements AutoCloseable {
         closed.set(true);
         if (musicThread.isAlive()) musicThread.interrupt();
         effects.shutdownNow();
+        closeLine(effectLine);
+    }
+
+    private static void closeLine(SourceDataLine line) {
+        if (line == null) return;
+        try { line.close(); }
+        catch (RuntimeException ignored) { /* audio shutdown must not affect gameplay */ }
     }
 }
