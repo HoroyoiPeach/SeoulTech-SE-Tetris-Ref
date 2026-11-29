@@ -40,7 +40,7 @@ public final class LocalBattlePanel extends JPanel {
     private final Runnable onMenu;
     private final LocalBattleKeyBindings keys;
     private final BattlePlayerView firstView = BattlePlayerView.local("PLAYER 1", "player1");
-    private final BattlePlayerView secondView = BattlePlayerView.local("PLAYER 2", "player2");
+    private final BattlePlayerView secondView;
     private final JLabel time = new JLabel("", SwingConstants.CENTER);
     private final JLabel result = new JLabel("", SwingConstants.CENTER);
     private final JButton newMatch = new JButton("NEW MATCH");
@@ -55,19 +55,31 @@ public final class LocalBattlePanel extends JPanel {
     private boolean resultSoundPlayed;
     private int publishedFirstLines;
     private int publishedSecondLines;
+    private final boolean computerOpponent;
+    private final CpuOpponent cpu;
 
     public LocalBattlePanel(Maincontainer owner, GameMode mode, Runnable onMenu) {
+        this(owner, mode, onMenu, false);
+    }
+
+    public LocalBattlePanel(Maincontainer owner, GameMode mode, Runnable onMenu,
+            boolean computerOpponent) {
         this(Objects.requireNonNull(owner, "owner").getDifficulty(), owner.getTimeLimitSeconds(),
-            mode, onMenu, System::nanoTime, owner.audio());
+            mode, onMenu, System::nanoTime, owner.audio(), computerOpponent);
     }
 
     LocalBattlePanel(Difficulty difficulty, int timeLimitSeconds, GameMode mode, Runnable onMenu,
             LongSupplier nanoTime) {
-        this(difficulty, timeLimitSeconds, mode, onMenu, nanoTime, GameAudio.shared());
+        this(difficulty, timeLimitSeconds, mode, onMenu, nanoTime, GameAudio.shared(), false);
+    }
+
+    LocalBattlePanel(Difficulty difficulty, int timeLimitSeconds, GameMode mode, Runnable onMenu,
+            LongSupplier nanoTime, boolean computerOpponent) {
+        this(difficulty, timeLimitSeconds, mode, onMenu, nanoTime, GameAudio.shared(), computerOpponent);
     }
 
     private LocalBattlePanel(Difficulty difficulty, int timeLimitSeconds, GameMode mode, Runnable onMenu,
-            LongSupplier nanoTime, GameAudio audio) {
+            LongSupplier nanoTime, GameAudio audio, boolean computerOpponent) {
         super(new BorderLayout(6, 6));
         setName("localBattlePanel");
         setOpaque(false);
@@ -75,6 +87,8 @@ public final class LocalBattlePanel extends JPanel {
         this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
         this.onMenu = Objects.requireNonNull(onMenu, "onMenu");
         this.audio = Objects.requireNonNull(audio, "audio");
+        this.computerOpponent = computerOpponent;
+        secondView = BattlePlayerView.local(computerOpponent ? "CPU" : "PLAYER 2", "player2");
         GameMode safeMode = Objects.requireNonNull(mode, "mode");
         Difficulty safeDifficulty = Objects.requireNonNull(difficulty, "difficulty");
         if (timeLimitSeconds <= 0) throw new IllegalArgumentException("timeLimitSeconds must be positive");
@@ -83,6 +97,8 @@ public final class LocalBattlePanel extends JPanel {
         keys = LocalBattleKeyBindings.configured();
         timer = new Timer(1, event -> timerFired(event.getActionCommand()));
         timer.setRepeats(false);
+        cpu = computerOpponent
+            ? new CpuOpponent(() -> match.snapshot().second(), this::handleCpuCommand) : null;
 
         add(header(safeMode), BorderLayout.NORTH);
         JPanel players = new JPanel(new GridLayout(1, 2, 6, 0));
@@ -102,7 +118,8 @@ public final class LocalBattlePanel extends JPanel {
     private JPanel header(GameMode mode) {
         JPanel header = new JPanel(new BorderLayout(8, 2));
         header.setOpaque(false);
-        JLabel title = new JLabel("LOCAL BATTLE · " + mode.displayName().toUpperCase(),
+        JLabel title = new JLabel((computerOpponent ? "CPU BATTLE · " : "LOCAL BATTLE · ")
+            + mode.displayName().toUpperCase(),
             SwingConstants.CENTER);
         title.setFont(new Font(Font.MONOSPACED, Font.BOLD, 18));
         title.setForeground(BattleChrome.text());
@@ -124,8 +141,9 @@ public final class LocalBattlePanel extends JPanel {
         JPanel controls = new JPanel(new GridLayout(2, 1));
         controls.setOpaque(false);
         controls.add(controlLabel("P1  " + keys.firstSummary()));
-        controls.add(controlLabel("P2  " + keys.secondSummary()
-            + "  ·  PAUSE " + KeyEvent.getKeyText(keys.pauseKey())));
+        controls.add(controlLabel(computerOpponent
+            ? "CPU  AUTO PLAY · 0.7 SEC / ACTION  ·  PAUSE " + KeyEvent.getKeyText(keys.pauseKey())
+            : "P2  " + keys.secondSummary() + "  ·  PAUSE " + KeyEvent.getKeyText(keys.pauseKey())));
         footer.add(controls, BorderLayout.CENTER);
 
         JPanel actions = new JPanel(new GridLayout(1, 2, 4, 0));
@@ -163,12 +181,14 @@ public final class LocalBattlePanel extends JPanel {
         running = true;
         lastAdvanceNanos = nanoTime.getAsLong();
         consume(match.start());
+        if (cpu != null && running) cpu.start();
         requestFocusInWindow();
     }
 
     public void stopMatch() {
         if (!running && match.snapshot().stopped()) return;
         running = false;
+        if (cpu != null) cpu.stop();
         cancelTimer();
         publish(match.stop().snapshot());
     }
@@ -189,6 +209,10 @@ public final class LocalBattlePanel extends JPanel {
         }
         if (keys.isPause(keyCode)) {
             consume(match.handle(PlayerSide.FIRST, GameCommand.TOGGLE_PAUSE));
+            if (cpu != null) {
+                if (match.snapshot().first().paused()) cpu.stop();
+                else cpu.start();
+            }
             return;
         }
         var firstCommand = keys.firstCommand(keyCode);
@@ -199,7 +223,8 @@ public final class LocalBattlePanel extends JPanel {
             playCommandResult(command, majorEffectPlayed);
             return;
         }
-        var secondCommand = keys.secondCommand(keyCode);
+        var secondCommand = computerOpponent ? java.util.Optional.<GameCommand>empty()
+            : keys.secondCommand(keyCode);
         if (secondCommand.isPresent()) {
             GameCommand command = secondCommand.orElseThrow();
             BattleMatchUpdate update = match.handle(PlayerSide.SECOND, command);
@@ -216,6 +241,20 @@ public final class LocalBattlePanel extends JPanel {
 
     boolean isRunning() {
         return running;
+    }
+
+    boolean isCpuRunning() {
+        return cpu != null && cpu.isRunning();
+    }
+
+    private void handleCpuCommand(GameCommand command) {
+        if (!running || match.snapshot().decision().isPresent()
+                || match.snapshot().first().paused()) return;
+        advanceToNow();
+        if (!running) return;
+        BattleMatchUpdate update = match.handle(PlayerSide.SECOND, command);
+        boolean majorEffectPlayed = consume(update);
+        playCommandResult(command, majorEffectPlayed);
     }
 
     private void restartMatch() {
@@ -268,6 +307,7 @@ public final class LocalBattlePanel extends JPanel {
                 audio.play(Effect.GAME_OVER);
             }
             running = false;
+            if (cpu != null) cpu.stop();
             cancelTimer();
             return update.snapshot().decision().isPresent();
         }
@@ -302,7 +342,8 @@ public final class LocalBattlePanel extends JPanel {
         result.setVisible(true);
         result.setText(switch (decision.outcome()) {
             case LOCAL_WIN -> "PLAYER 1 WINS · ENTER OR NEW MATCH";
-            case REMOTE_WIN -> "PLAYER 2 WINS · ENTER OR NEW MATCH";
+            case REMOTE_WIN -> (computerOpponent ? "CPU WINS" : "PLAYER 2 WINS")
+                + " · ENTER OR NEW MATCH";
             case DRAW -> "DRAW · ENTER OR NEW MATCH";
         });
         newMatch.setEnabled(true);
