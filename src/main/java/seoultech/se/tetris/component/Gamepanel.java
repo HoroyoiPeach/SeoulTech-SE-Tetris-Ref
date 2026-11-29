@@ -32,6 +32,8 @@ public class Gamepanel extends JPanel{
     private final Difficulty difficulty;
     private final GameMode gameMode;
     private Nextblockpanel nextblockpanel;
+    private Nextblockpanel heldblockpanel;
+    private JLabel holdLabel;
     private JTextPane scorepanel;
     private StyledDocument docScore;
     private SimpleAttributeSet styleSetScore1;
@@ -95,7 +97,7 @@ public class Gamepanel extends JPanel{
 
         int railX = WIDTH * 330 / 500 + 20;
         int railWidth = WIDTH - railX - 10;
-        int previewSize = Math.min(railWidth, HEIGHT * 140 / 600);
+        int previewSize = Math.min(railWidth, Math.max(84, HEIGHT * 105 / 600));
         int previewTop = 64;
         JLabel modeLabel = sidebarLabel(gameMode.displayName().toUpperCase(java.util.Locale.ROOT),
                 20, ArcadeTheme.text());
@@ -105,10 +107,20 @@ public class Gamepanel extends JPanel{
         nextLabel.setBounds(railX, 41, railWidth, 20);
         add(nextLabel);
         nextblockpanel = new Nextblockpanel();
+        nextblockpanel.setName("nextPreview");
         nextblockpanel.setBounds(railX, previewTop, previewSize, previewSize);
         add(nextblockpanel);
 
-        int scoreTop = previewTop + previewSize + 14;
+        int holdLabelTop = previewTop + previewSize + 7;
+        holdLabel = sidebarLabel(holdText(true), 12, ArcadeTheme.accent());
+        holdLabel.setBounds(railX, holdLabelTop, railWidth, 20);
+        add(holdLabel);
+        heldblockpanel = new Nextblockpanel();
+        heldblockpanel.setName("holdPreview");
+        heldblockpanel.setBounds(railX, holdLabelTop + 23, previewSize, previewSize);
+        add(heldblockpanel);
+
+        int scoreTop = holdLabelTop + 23 + previewSize + 14;
         scorepanel = new JTextPane();
         scorepanel.setEditable(false);
         scorepanel.setFocusable(false);
@@ -178,6 +190,17 @@ public class Gamepanel extends JPanel{
 		nextblockpanel.drawNextBoard(next);
 	}
 
+    private void drawHeldBoard(GameSnapshot.Piece held, boolean available) {
+        heldblockpanel.drawPiece(held);
+        holdLabel.setText(holdText(available));
+        holdLabel.setForeground(available ? ArcadeTheme.accent() : ArcadeTheme.muted());
+    }
+
+    private static String holdText(boolean available) {
+        String key = KeyEvent.getKeyText(Maincontainer.HOLD).toUpperCase(java.util.Locale.ROOT);
+        return available ? "HOLD · " + key : "HOLD · USED";
+    }
+
     protected void drawScore(int score) {
         this.score = score;
         this.scorepanel.setText("SCORE\n" + this.score);
@@ -190,6 +213,7 @@ public class Gamepanel extends JPanel{
         progressLabel.setText("LV " + snapshot.level() + "  ·  LINES " + snapshot.clearedLines());
         drawScore(snapshot.score());
         drawNextBoard(snapshot.next());
+        drawHeldBoard(snapshot.held(), snapshot.holdAvailable());
         if (snapshot.paused() && pausepanel == null) gamePause();
         if (!snapshot.paused() && pausepanel != null) gameRestart();
     }

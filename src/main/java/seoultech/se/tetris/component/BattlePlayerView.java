@@ -19,7 +19,7 @@ import javax.swing.SwingConstants;
 import seoultech.se.tetris.attack.AttackRow;
 import seoultech.se.tetris.game.GameSnapshot;
 
-/** One player's board, points, next piece and incoming rows on either battle screen. */
+/** One player's board, points, next/held pieces and incoming rows on either battle screen. */
 final class BattlePlayerView extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final double NORMAL_BOARD_RATIO = 330.0 / 580.0;
@@ -27,9 +27,11 @@ final class BattlePlayerView extends JPanel {
     private final boolean classicSidebar;
     private final Board board = new Board();
     private final Nextblockpanel next = new Nextblockpanel();
+    private final Nextblockpanel held = new Nextblockpanel();
     private final JLabel score = new JLabel("SCORE 0", SwingConstants.CENTER);
     private final JLabel playerTitle = new JLabel("", SwingConstants.CENTER);
     private final JLabel nextTitle = new JLabel("NEXT", SwingConstants.CENTER);
+    private final JLabel holdTitle = new JLabel("HOLD", SwingConstants.CENTER);
     private final JLabel scoreTitle = new JLabel("Scores", SwingConstants.CENTER);
     private final IncomingAttackPanel incoming;
     private JPanel scoreArea;
@@ -73,18 +75,12 @@ final class BattlePlayerView extends JPanel {
             return;
         }
 
-        next.setPreferredSize(new Dimension(140, 140));
-        next.setName(componentPrefix + "Next");
-        JPanel nextArea = new JPanel(new BorderLayout());
-        nextArea.setOpaque(false);
-        nextTitle.setFont(new Font(Font.MONOSPACED, Font.BOLD, 11));
-        nextTitle.setForeground(BattleChrome.muted());
-        nextArea.add(nextTitle, BorderLayout.NORTH);
-        nextArea.add(new AspectPanel(next, 1.0), BorderLayout.CENTER);
+        JPanel nextArea = pieceArea(next, nextTitle, componentPrefix + "Next");
+        JPanel holdArea = pieceArea(held, holdTitle, componentPrefix + "Hold");
         JPanel scoreArea = p2pScoreArea();
         score.setText("0");
         incoming = new IncomingAttackPanel(componentPrefix);
-        JPanel information = new P2PSidebarPanel(nextArea, scoreArea, incoming);
+        JPanel information = new P2PSidebarPanel(nextArea, holdArea, scoreArea, incoming);
         add(new BattleContentPanel(new AspectPanel(board, NORMAL_BOARD_RATIO), information),
             BorderLayout.CENTER);
     }
@@ -107,19 +103,27 @@ final class BattlePlayerView extends JPanel {
     }
 
     private JPanel localInformation(String componentPrefix) {
-        JPanel information = new JPanel(new GridLayout(1, 2, 3, 0));
+        JPanel information = new JPanel(new GridLayout(1, 3, 3, 0));
         information.setOpaque(false);
-        next.setName(componentPrefix + "Next");
-        JPanel nextArea = new JPanel(new BorderLayout());
-        nextArea.setOpaque(false);
-        nextTitle.setFont(new Font(Font.MONOSPACED, Font.BOLD, 11));
-        nextTitle.setForeground(BattleChrome.muted());
-        nextArea.add(nextTitle, BorderLayout.NORTH);
-        nextArea.add(new AspectPanel(next, 1.0), BorderLayout.CENTER);
+        JPanel nextArea = pieceArea(next, nextTitle, componentPrefix + "Next");
+        JPanel holdArea = pieceArea(held, holdTitle, componentPrefix + "Hold");
         IncomingAttackPanel originalIncoming = new IncomingAttackPanel(componentPrefix);
         information.add(nextArea);
+        information.add(holdArea);
         information.add(originalIncoming);
         return information;
+    }
+
+    private static JPanel pieceArea(Nextblockpanel preview, JLabel title, String name) {
+        preview.setPreferredSize(new Dimension(140, 140));
+        preview.setName(name);
+        JPanel area = new JPanel(new BorderLayout());
+        area.setOpaque(false);
+        title.setFont(new Font(Font.MONOSPACED, Font.BOLD, 11));
+        title.setForeground(BattleChrome.muted());
+        area.add(title, BorderLayout.NORTH);
+        area.add(new AspectPanel(preview, 1.0), BorderLayout.CENTER);
+        return area;
     }
 
     private static IncomingAttackPanel findIncoming(JPanel information) {
@@ -133,6 +137,9 @@ final class BattlePlayerView extends JPanel {
             List<AttackRow> attacks) {
         board.showSnapshot(snapshot);
         next.drawNextBoard(snapshot.next());
+        held.drawPiece(snapshot.held());
+        holdTitle.setText(snapshot.holdAvailable() ? "HOLD" : "HOLD · USED");
+        holdTitle.setForeground(snapshot.holdAvailable() ? BattleChrome.muted() : BattleChrome.alert());
         score.setText(classicSidebar ? Integer.toString(snapshot.score()) : "SCORE " + snapshot.score());
         incoming.showRows(attacks);
     }
@@ -140,6 +147,7 @@ final class BattlePlayerView extends JPanel {
     void refreshTheme() {
         playerTitle.setForeground(accent());
         nextTitle.setForeground(BattleChrome.muted());
+        holdTitle.setForeground(BattleChrome.muted());
         scoreTitle.setForeground(BattleChrome.muted());
         score.setForeground(classicSidebar ? accent() : changeColor(Color.RED));
         if (scoreArea != null) {
@@ -149,6 +157,7 @@ final class BattlePlayerView extends JPanel {
         }
         board.refreshTheme();
         next.refreshTheme();
+        held.refreshTheme();
         incoming.refreshTheme();
         repaint();
     }
@@ -166,6 +175,7 @@ final class BattlePlayerView extends JPanel {
         hudScale = scale;
         applyFontSize(playerTitle, 15f * scale);
         applyFontSize(nextTitle, 11f * scale);
+        applyFontSize(holdTitle, 11f * scale);
         applyFontSize(scoreTitle, 18f * scale);
         applyFontSize(score, (classicSidebar ? 18f : 11f) * scale);
         incoming.setHudScale(scale);
@@ -297,8 +307,8 @@ final class BattlePlayerView extends JPanel {
         private void setSideHud(boolean value) {
             if (sideHud == value) return;
             sideHud = value;
-            information.setLayout(value ? new GridLayout(2, 1, 0, GAP)
-                : new GridLayout(1, 2, GAP, 0));
+            information.setLayout(value ? new GridLayout(3, 1, 0, GAP)
+                : new GridLayout(1, 3, GAP, 0));
         }
     }
 
@@ -307,23 +317,26 @@ final class BattlePlayerView extends JPanel {
         private static final long serialVersionUID = 1L;
         private static final int GAP = 4;
         private final JComponent next;
+        private final JComponent held;
         private final JComponent score;
         private final JComponent incoming;
 
-        private P2PSidebarPanel(JComponent next, JComponent score, JComponent incoming) {
+        private P2PSidebarPanel(JComponent next, JComponent held, JComponent score, JComponent incoming) {
             this.next = next;
+            this.held = held;
             this.score = score;
             this.incoming = incoming;
             setOpaque(false);
             setLayout(null);
             add(next);
+            add(held);
             add(score);
             add(incoming);
         }
 
         @Override public Dimension getPreferredSize() {
-            return new Dimension(140, next.getPreferredSize().height + score.getPreferredSize().height
-                + incoming.getPreferredSize().height + 2 * GAP);
+            return new Dimension(140, next.getPreferredSize().height + held.getPreferredSize().height
+                + score.getPreferredSize().height + incoming.getPreferredSize().height + 3 * GAP);
         }
 
         @Override public void doLayout() {
@@ -336,11 +349,17 @@ final class BattlePlayerView extends JPanel {
             int scoreHeight = Math.min(score.getPreferredSize().height, remaining);
             remaining -= scoreHeight;
             int scoreGap = remaining > 0 ? GAP : 0;
+            int previewsHeight = Math.max(0, remaining - scoreGap);
+            int previewGap = previewsHeight > 1 ? GAP : 0;
             int nextHeight = Math.min(next.getPreferredSize().height,
-                Math.max(0, remaining - scoreGap));
+                Math.max(0, (previewsHeight - previewGap) / 2));
+            int heldHeight = Math.min(held.getPreferredSize().height,
+                Math.max(0, previewsHeight - previewGap - nextHeight));
             next.setBounds(0, 0, width, nextHeight);
-            score.setBounds(0, nextHeight + scoreGap, width, scoreHeight);
-            incoming.setBounds(0, nextHeight + scoreGap + scoreHeight + incomingGap,
+            held.setBounds(0, nextHeight + previewGap, width, heldHeight);
+            int scoreY = nextHeight + previewGap + heldHeight + scoreGap;
+            score.setBounds(0, scoreY, width, scoreHeight);
+            incoming.setBounds(0, scoreY + scoreHeight + incomingGap,
                 width, incomingHeight);
         }
     }

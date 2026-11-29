@@ -15,7 +15,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import seoultech.se.tetris.game.GameSnapshot;
 
-/** Renders the immutable next-piece copy published by the engine. */
+/** Renders an immutable next- or held-piece copy published by the engine. */
 public final class Nextblockpanel extends JComponent {
     private static final long serialVersionUID = 1L;
     private static final int GRID_SIZE = 6;
@@ -35,6 +35,10 @@ public final class Nextblockpanel extends JComponent {
     }
 
     void drawNextBoard(GameSnapshot.Piece piece) {
+        drawPiece(piece);
+    }
+
+    void drawPiece(GameSnapshot.Piece piece) {
         this.piece = piece;
         repaint();
     }

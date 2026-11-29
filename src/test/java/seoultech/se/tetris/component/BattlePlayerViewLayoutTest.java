@@ -32,6 +32,8 @@ class BattlePlayerViewLayoutTest {
         assertTrue(board.getHeight() <= 520);
         Nextblockpanel preview = find(view, Nextblockpanel.class);
         assertEquals(preview.getWidth(), preview.getHeight());
+        Nextblockpanel hold = named(view, "ownHold", Nextblockpanel.class);
+        assertEquals(hold.getWidth(), hold.getHeight());
         JLabel score = named(view, "ownScore", JLabel.class);
         assertEquals("0", score.getText());
         assertEquals(18, score.getFont().getSize());
@@ -40,8 +42,8 @@ class BattlePlayerViewLayoutTest {
         IncomingAttackPanel incoming = find(view, IncomingAttackPanel.class);
         assertEquals(incoming.getPreferredSize().height, incoming.getHeight(),
             "incoming outline must stop after its ten-row preview");
-        assertTrue(incoming.getY() + incoming.getHeight() < incoming.getParent().getHeight(),
-            "unused sidebar space must remain outside the incoming outline");
+        assertTrue(incoming.getY() + incoming.getHeight() <= incoming.getParent().getHeight(),
+            "next, hold, score and incoming areas must all remain inside the sidebar");
     }
 
     @Test
@@ -92,12 +94,15 @@ class BattlePlayerViewLayoutTest {
 
         Board board = find(view, Board.class);
         Nextblockpanel preview = find(view, Nextblockpanel.class);
+        Nextblockpanel hold = named(view, "player1Hold", Nextblockpanel.class);
         IncomingAttackPanel incoming = find(view, IncomingAttackPanel.class);
         assertEquals(180, board.getPreferredSize().width);
         assertEquals(330, board.getPreferredSize().height);
         assertEquals(33.0 / 58.0, (double) board.getWidth() / board.getHeight(), 0.01);
         assertEquals(preview.getWidth(), preview.getHeight(),
             "local NEXT preview must remain square instead of stretching with the HUD");
+        assertEquals(hold.getWidth(), hold.getHeight(),
+            "local HOLD preview must remain square instead of stretching with the HUD");
         Container information = incoming.getParent();
         assertTrue(information.getY() >= board.getParent().getY() + board.getHeight(),
             "narrow local NEXT preview must remain below the board");
@@ -136,12 +141,16 @@ class BattlePlayerViewLayoutTest {
 
         Board board = find(view, Board.class);
         Nextblockpanel preview = find(view, Nextblockpanel.class);
+        Nextblockpanel hold = named(view, local ? "player1Hold" : "ownHold", Nextblockpanel.class);
         assertTrue(board.getWidth() > 0 && board.getHeight() > 0);
         assertTrue(preview.getWidth() > 0 && preview.getHeight() > 0);
+        assertTrue(hold.getWidth() > 0 && hold.getHeight() > 0);
         assertEquals(33.0 / 58.0, (double) board.getWidth() / board.getHeight(), 0.015);
         assertEquals(1.0, (double) preview.getWidth() / preview.getHeight(), 0.015);
+        assertEquals(1.0, (double) hold.getWidth() / hold.getHeight(), 0.015);
         assertContained(view, board);
         assertContained(view, preview);
+        assertContained(view, hold);
     }
 
     private static Stream<Arguments> boundarySizes() {
