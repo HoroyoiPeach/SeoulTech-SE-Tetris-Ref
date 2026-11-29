@@ -23,10 +23,13 @@ import seoultech.se.tetris.GameMode;
 /** Start-menu-shaped navigation shown while the P2P connection remains open. */
 final class P2PConnectedMenu extends JPanel {
     private static final long serialVersionUID = 1L;
-    private static final int MODE_COUNT = GameMode.values().length;
+    private static final List<GameMode> MODE_CHOICES = List.of(
+        GameMode.CLASSIC, GameMode.ITEM, GameMode.ITEM_RUSH, GameMode.TIME_LIMIT);
+    private static final int MODE_COUNT = MODE_CHOICES.size();
 
     private final List<Choice> choices = new ArrayList<>();
     private final JLabel connection = new JLabel(" ", SwingConstants.CENTER);
+    private final JLabel hint = new JLabel(" ", SwingConstants.CENTER);
     private final Consumer<GameMode> selectMode;
     private final Runnable reopenReadiness;
     private boolean host;
@@ -57,12 +60,17 @@ final class P2PConnectedMenu extends JPanel {
         };
         title.setFont(ArcadeTheme.titleFont());
         title.setForeground(ArcadeTheme.text());
-        title.setPreferredSize(new Dimension(300, 82));
+        title.setPreferredSize(new Dimension(300, 68));
         heading.add(title, headingPosition);
         connection.setName("p2pConnectedStatus");
         connection.setFont(ArcadeTheme.statusFont());
         headingPosition.gridy = 1;
         heading.add(connection, headingPosition);
+        hint.setName("p2pModeHint");
+        hint.setFont(ArcadeTheme.statusFont());
+        hint.setForeground(ArcadeTheme.muted());
+        headingPosition.gridy = 2;
+        heading.add(hint, headingPosition);
 
         GridBagConstraints position = new GridBagConstraints();
         position.gridx = 0;
@@ -74,10 +82,11 @@ final class P2PConnectedMenu extends JPanel {
         JPanel buttons = new JPanel(new GridBagLayout());
         buttons.setName("p2pConnectedMenuChoices");
         buttons.setOpaque(false);
-        buttons.setPreferredSize(new Dimension(250, 330));
-        addChoice(buttons, "CLASSIC", () -> choose(GameMode.CLASSIC));
-        addChoice(buttons, "ITEM", () -> choose(GameMode.ITEM));
-        addChoice(buttons, "TIME LIMIT", () -> choose(GameMode.TIME_LIMIT));
+        buttons.setPreferredSize(new Dimension(250, 350));
+        addModeChoice(buttons, GameMode.CLASSIC);
+        addModeChoice(buttons, GameMode.ITEM);
+        addModeChoice(buttons, GameMode.ITEM_RUSH);
+        addModeChoice(buttons, GameMode.TIME_LIMIT);
         addChoice(buttons, "MENU", openSettings);
         addChoice(buttons, "SCORE", openScore);
         addChoice(buttons, "EXIT", exit);
@@ -98,8 +107,17 @@ final class P2PConnectedMenu extends JPanel {
         else if (modeSelected && mode == selectedMode) reopenReadiness.run();
     }
 
+    private void addModeChoice(JPanel parent, GameMode mode) {
+        addChoice(parent, mode.displayName().toUpperCase(java.util.Locale.ROOT),
+            () -> choose(mode), mode);
+    }
+
     private void addChoice(JPanel parent, String text, Runnable action) {
-        Choice choice = new Choice(text, action, choices.size());
+        addChoice(parent, text, action, null);
+    }
+
+    private void addChoice(JPanel parent, String text, Runnable action, GameMode mode) {
+        Choice choice = new Choice(text, action, mode, choices.size());
         GridBagConstraints position = new GridBagConstraints();
         position.gridx = 0;
         position.gridy = choices.size();
@@ -128,6 +146,7 @@ final class P2PConnectedMenu extends JPanel {
         choices.get(selected).setOpaque(false);
         selected = index;
         choices.get(selected).setOpaque(true);
+        showHint(choices.get(selected).mode);
         revalidate();
         repaint();
     }
@@ -146,7 +165,7 @@ final class P2PConnectedMenu extends JPanel {
             : isHost ? "SELECT GAME" : "HOST SELECTS GAME";
         connection.setText("CONNECTED · " + role + "   ·   " + state);
         for (int index = 0; index < MODE_COUNT; index++) {
-            choices.get(index).setChoiceEnabled(isHost || modeSelected && index == mode.ordinal());
+            choices.get(index).setChoiceEnabled(isHost || modeSelected && MODE_CHOICES.get(index) == mode);
         }
         if (!isHost && selected < MODE_COUNT && !choices.get(selected).isChoiceEnabled()) select(MODE_COUNT);
     }
@@ -156,9 +175,19 @@ final class P2PConnectedMenu extends JPanel {
     }
 
     void selectCurrentMode() {
-        if (modeSelected && choices.get(selectedMode.ordinal()).isChoiceEnabled()) {
-            select(selectedMode.ordinal());
+        int index = MODE_CHOICES.indexOf(selectedMode);
+        if (modeSelected && index >= 0 && choices.get(index).isChoiceEnabled()) {
+            select(index);
         }
+    }
+
+    private void showHint(GameMode mode) {
+        hint.setText(mode == null ? " " : switch (mode) {
+            case ITEM -> "ITEM · 10 LINES PER ITEM";
+            case ITEM_RUSH -> "ITEM RUSH · 3 LINES PER ITEM";
+            case TIME_LIMIT -> "TIME LIMIT · SYNCHRONIZED CLOCK";
+            case CLASSIC -> "CLASSIC · STANDARD BATTLE RULES";
+        });
     }
 
     void dispatchKey(int key) {
@@ -186,18 +215,20 @@ final class P2PConnectedMenu extends JPanel {
         private static final long serialVersionUID = 1L;
         private final Runnable action;
         private final JLabel label;
+        private final GameMode mode;
         private boolean enabled = true;
 
-        private Choice(String text, Runnable action, int index) {
+        private Choice(String text, Runnable action, GameMode mode, int index) {
             super(new GridBagLayout());
             this.action = action;
+            this.mode = mode;
             setName("p2pMenu." + text.replace(' ', '_'));
             setOpaque(false);
             label = new JLabel(text, SwingConstants.CENTER);
             label.setFont(ArcadeTheme.menuFont());
             add(label);
             Dimension labelSize = label.getPreferredSize();
-            setPreferredSize(new Dimension(Math.max(210, labelSize.width + 44), labelSize.height + 24));
+            setPreferredSize(new Dimension(Math.max(210, labelSize.width + 44), labelSize.height + 12));
             refreshVisual();
             MouseAdapter mouse = new MouseAdapter() {
                 @Override public void mouseEntered(MouseEvent event) { select(index); }

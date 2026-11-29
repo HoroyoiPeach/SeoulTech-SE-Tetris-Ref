@@ -24,6 +24,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import seoultech.se.tetris.Difficulty;
 import seoultech.se.tetris.GameMode;
 import seoultech.se.tetris.score.ScoreStore;
@@ -53,6 +55,7 @@ class ModeScoreUiTest {
     @Test
     void scoreboardFiltersMixedRecordsThroughButtonsAndKeyboard() throws Exception {
         ScoreStore.append("OldTimer", 20_000, Difficulty.HARD, GameMode.TIME_LIMIT);
+        ScoreStore.append("Rush", 450, Difficulty.HARD, GameMode.ITEM_RUSH);
         ScoreStore.append("Legacy", 10_000);
         ScoreStore.append("OldDiff", 9_999, Difficulty.HARD);
         for (int i = 0; i < 11; i++) {
@@ -77,9 +80,11 @@ class ModeScoreUiTest {
             assertFalse(classicButton.isFocusable());
             assertFalse(itemButton.isFocusable());
 
-            assertEquals(3, allButton.getParent().getComponentCount());
+            assertEquals(4, allButton.getParent().getComponentCount());
             press(panel, KeyEvent.VK_LEFT);
-            assertTrue(itemButton.isSelected());
+            assertTrue(toggle(panel, "Item Rush").isSelected());
+            assertTrue(scoreText(panel).contains("Rush: 450 [Hard] [Item Rush]"));
+            assertFalse(scoreText(panel).contains("[Item]"));
             press(panel, KeyEvent.VK_RIGHT);
             assertTrue(allButton.isSelected());
             assertEquals(1, ScoreStore.readRanked(GameMode.TIME_LIMIT).size());
@@ -98,6 +103,7 @@ class ModeScoreUiTest {
             assertEquals(10, occurrences(items, "[Item]"));
             assertTrue(items.contains("Item0: 2000 [Normal] [Item]"));
             assertFalse(items.contains("Item10:"));
+            assertFalse(items.contains("[Item Rush]"));
 
             press(panel, KeyEvent.VK_LEFT);
             assertTrue(classicButton.isSelected());
@@ -184,16 +190,17 @@ class ModeScoreUiTest {
         });
     }
 
-    @Test
-    void userNameListenerSavesFrozenModeAndDifficultyAndUsesFourArgumentCallback()
+    @ParameterizedTest
+    @EnumSource(value = GameMode.class, names = {"ITEM", "ITEM_RUSH"})
+    void userNameListenerSavesFrozenModeAndDifficultyAndUsesFourArgumentCallback(GameMode mode)
             throws Exception {
         ExistingFeatureFixture.onEdt(() -> {
             TestMaincontainer owner = owner();
             owner.setDifficulty(Difficulty.EASY);
-            Gamepanel game = new Gamepanel(owner, GameMode.ITEM);
+            Gamepanel game = new Gamepanel(owner, mode);
             game.startGame();
             try {
-                assertEquals(GameMode.ITEM, game.getGameMode());
+                assertEquals(mode, game.getGameMode());
                 assertEquals(Difficulty.EASY, game.getDifficulty());
                 owner.setDifficulty(Difficulty.HARD);
                 new GameEngineFixture(game.controller().engine()).progress(321, 0, 1);
@@ -209,11 +216,11 @@ class ModeScoreUiTest {
                 assertEquals("NEO", owner.savedName);
                 assertEquals(321, owner.savedScore);
                 assertEquals(Difficulty.EASY, owner.savedDifficulty);
-                assertEquals(GameMode.ITEM, owner.savedMode);
+                assertEquals(mode, owner.savedMode);
 
-                List<ScoreStore.Score> saved = ScoreStore.readRanked(GameMode.ITEM);
+                List<ScoreStore.Score> saved = ScoreStore.readRanked(mode);
                 assertEquals(1, saved.size());
-                assertEquals(new ScoreStore.Score("NEO", 321, Difficulty.EASY, GameMode.ITEM),
+                assertEquals(new ScoreStore.Score("NEO", 321, Difficulty.EASY, mode),
                     saved.get(0));
                 assertTrue(ScoreStore.readRanked(GameMode.CLASSIC).isEmpty());
             } finally {

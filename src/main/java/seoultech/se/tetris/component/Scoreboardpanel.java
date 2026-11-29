@@ -15,7 +15,7 @@ import seoultech.se.tetris.GameMode;
 import seoultech.se.tetris.score.ScoreStore;
 
 public class Scoreboardpanel extends JPanel{
-    private static final List<GameMode> RANKED_MODES = List.of(GameMode.CLASSIC, GameMode.ITEM);
+    private static final List<GameMode> RANKED_MODES = List.of(GameMode.CLASSIC, GameMode.ITEM, GameMode.ITEM_RUSH);
 
     private Maincontainer maincontainer;
     private final Runnable onExit;
@@ -66,10 +66,14 @@ public class Scoreboardpanel extends JPanel{
             GameMode filterMode = index == 0 ? null : RANKED_MODES.get(index - 1);
             JToggleButton button = new JToggleButton(index == 0 ? "All" : filterMode.displayName());
             MenuButtons.styleActionButton(button);
+            button.setFont(button.getFont().deriveFont(14f));
+            button.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
             button.setOpaque(false);
             button.addItemListener(event -> {
                 button.setOpaque(button.isSelected());
-                button.setBorder(button.isSelected() ? ArcadeTheme.selectedBorder() : ArcadeTheme.restingBorder());
+                button.setBorder(button.isSelected()
+                    ? BorderFactory.createLineBorder(ArcadeTheme.accent(), 2)
+                    : BorderFactory.createEmptyBorder(2, 2, 2, 2));
                 button.repaint();
             });
             button.addActionListener(event -> showMode(filterMode));

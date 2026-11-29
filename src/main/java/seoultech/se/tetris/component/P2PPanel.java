@@ -74,6 +74,7 @@ final class P2PPanel extends JPanel {
     private final JTextArea localAddress = new JTextArea(5, 36);
     private final P2PConnectedMenu connectedMenu;
     private final JLabel selectedMode = label(" ");
+    private final JLabel modeRule = label(" ");
     private final JLabel readiness = label(" ");
     private final BattlePlayerView own = new BattlePlayerView("YOU", "own");
     private final BattlePlayerView opponent = new BattlePlayerView("OPPONENT", "opponent");
@@ -172,7 +173,9 @@ final class P2PPanel extends JPanel {
         bindVertical(readyButton, backToConnectedMenu, backToConnectedMenu);
         bindVertical(backToConnectedMenu, readyButton, readyButton);
         selectedMode.setName("selectedBattleMode");
-        cards.add(centered(rows(label("BATTLE MODE"), selectedMode, readiness,
+        modeRule.setName("selectedBattleRule");
+        modeRule.setForeground(BattleChrome.muted());
+        cards.add(centered(rows(label("BATTLE MODE"), selectedMode, modeRule, readiness,
             readyButton, backToConnectedMenu)), "readiness");
 
         result = new P2PResultView(session::acknowledgeResult, session::leave);
@@ -467,6 +470,7 @@ final class P2PPanel extends JPanel {
                 connectedMenu.render(view.host(), view.mode(), chosenRound == view.round());
                 GameMode shownMode = awaitingModeRound && pendingMode != null ? pendingMode : view.mode();
                 selectedMode.setText(shownMode.displayName().toUpperCase(Locale.ROOT));
+                modeRule.setText(modeRule(shownMode));
                 readiness.setText("Host " + readyState(view.hostReady()) + "   ·   Client " + readyState(view.guestReady()));
                 boolean localReady = view.host() ? view.hostReady() : view.guestReady();
                 readyButton.setEnabled(!awaitingModeRound && chosenRound == view.round()
@@ -507,6 +511,15 @@ final class P2PPanel extends JPanel {
 
     private static String readyState(boolean ready) {
         return ready ? "ready" : "waiting";
+    }
+
+    private static String modeRule(GameMode mode) {
+        return switch (mode) {
+            case ITEM -> "ITEM EVERY 10 LINES";
+            case ITEM_RUSH -> "ITEM EVERY 3 LINES";
+            case TIME_LIMIT -> "SHARED TIME LIMIT";
+            case CLASSIC -> "STANDARD BATTLE";
+        };
     }
 
     private void showMatch(View view) {

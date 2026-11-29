@@ -34,13 +34,14 @@ class DifficultyUiTest {
     }
 
     @Test
-    void startMenuKeepsSevenActionsAndSavedDifficultyRoundTrips() throws Exception {
+    void startMenuKeepsSoloAndBattleActionsAndSavedDifficultyRoundTrips() throws Exception {
         System.setProperty("tetris.dataDir", temporary.toString());
         TestMaincontainer owner = owner();
         Startpanel start = new Startpanel(owner);
 
-        assertEquals(7, menuSize(start));
-        for (String action : List.of("CLASSIC", "ITEM", "LOCAL BATTLE", "P2P BATTLE", "MENU", "SCORE", "EXIT")) {
+        assertEquals(9, menuSize(start));
+        for (String action : List.of("CLASSIC", "ITEM", "ITEM RUSH", "CPU BATTLE",
+                "LOCAL BATTLE", "P2P BATTLE", "MENU", "SCORE", "EXIT")) {
             assertEquals(action, label(start, action).getText());
         }
 

@@ -179,15 +179,24 @@ public class Maincontainer extends JFrame{
     }
 
     void enterLocalBattleModes() {
-        LocalBattleModePanel modes = new LocalBattleModePanel(this::enterLocalBattle, this::returnFromLocalBattle);
+        enterBattleModes(false);
+    }
+
+    void enterCpuBattleModes() {
+        enterBattleModes(true);
+    }
+
+    private void enterBattleModes(boolean computerOpponent) {
+        LocalBattleModePanel modes = new LocalBattleModePanel(mode -> enterBattle(mode, computerOpponent),
+            this::returnFromLocalBattle, computerOpponent);
         showBattleCard(modes, "LocalBattleModes");
         modes.focusChoice(0);
     }
 
-    private void enterLocalBattle(GameMode mode) {
+    private void enterBattle(GameMode mode, boolean computerOpponent) {
         sizeWindowForGame(true);
         audio().play(Effect.START);
-        localBattlePanel = new LocalBattlePanel(this, mode, this::returnFromLocalBattle);
+        localBattlePanel = new LocalBattlePanel(this, mode, this::returnFromLocalBattle, computerOpponent);
         showBattleCard(localBattlePanel, "LocalBattle");
         localBattlePanel.startMatch();
         localBattlePanel.requestFocusInWindow();

@@ -28,10 +28,29 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import seoultech.se.tetris.Difficulty;
+import seoultech.se.tetris.GameMode;
 import seoultech.se.tetris.storage.LastPeerAddress;
 
 class P2PPanelTest {
     @TempDir Path data;
+
+    @Test
+    void connectedMenuSelectsItemRushAndExplainsItsThreeLineRule() throws Exception {
+        AtomicReference<GameMode> selected = new AtomicReference<>();
+        P2PConnectedMenu menu = edt(() -> new P2PConnectedMenu(
+            selected::set, () -> {}, () -> {}, () -> {}, () -> {}));
+        edt(() -> {
+            menu.render(true, GameMode.CLASSIC, false);
+            menu.dispatchKey(KeyEvent.VK_DOWN);
+            menu.dispatchKey(KeyEvent.VK_DOWN);
+            JLabel hint = find(menu, JLabel.class, label -> "p2pModeHint".equals(label.getName()));
+            assertNotNull(hint);
+            assertEquals("ITEM RUSH · 3 LINES PER ITEM", hint.getText());
+            menu.dispatchKey(KeyEvent.VK_ENTER);
+            return null;
+        });
+        assertEquals(GameMode.ITEM_RUSH, selected.get());
+    }
 
     @Test @Timeout(30)
     void twoScreensConnectPlayRematchAndRecoverWithTheLastSuccessfulIp() throws Exception {
@@ -77,7 +96,7 @@ class P2PPanelTest {
                 assertConnectedMenuChoices(client);
                 assertNull(button(host, "START"));
                 assertNull(button(client, "START"));
-                menuKey(host, KeyEvent.VK_DOWN, 3);
+                menuKey(host, KeyEvent.VK_DOWN, 4);
                 menuKey(host, KeyEvent.VK_ENTER, 1);
                 return null;
             });
@@ -92,7 +111,7 @@ class P2PPanelTest {
             });
             assertEquals("SCORE", clientPage.get());
             edt(() -> {
-                menuKey(host, KeyEvent.VK_UP, 3);
+                menuKey(host, KeyEvent.VK_UP, 4);
                 menuKey(host, KeyEvent.VK_ENTER, 1);
                 JButton start = button(host, "START");
                 assertNotNull(start);
@@ -150,7 +169,7 @@ class P2PPanelTest {
             await(() -> connectedMenu(host) != null && connectedMenu(client) != null);
             assertNull(edt(() -> button(host, "START")));
             edt(() -> {
-                menuKey(host, KeyEvent.VK_DOWN, 5);
+                menuKey(host, KeyEvent.VK_DOWN, 6);
                 menuKey(host, KeyEvent.VK_ENTER, 1);
                 return null;
             });
@@ -234,6 +253,7 @@ class P2PPanelTest {
     private static void assertConnectedMenuChoices(P2PPanel panel) {
         assertNotNull(textLabel(panel, "CLASSIC"));
         assertNotNull(textLabel(panel, "ITEM"));
+        assertNotNull(textLabel(panel, "ITEM RUSH"));
         assertNotNull(textLabel(panel, "TIME LIMIT"));
         assertNotNull(textLabel(panel, "MENU"));
         assertNotNull(textLabel(panel, "SCORE"));

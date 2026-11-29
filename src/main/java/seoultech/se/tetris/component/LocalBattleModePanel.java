@@ -21,8 +21,13 @@ import seoultech.se.tetris.GameMode;
 
 final class LocalBattleModePanel extends JPanel {
     private final List<JButton> choices = new ArrayList<>();
+    private final JLabel rule = new JLabel(" ", JLabel.CENTER);
 
     LocalBattleModePanel(Consumer<GameMode> start, Runnable back) {
+        this(start, back, false);
+    }
+
+    LocalBattleModePanel(Consumer<GameMode> start, Runnable back, boolean computerOpponent) {
         super(new GridBagLayout());
         setBackground(ArcadeTheme.background());
         GridBagConstraints position = new GridBagConstraints();
@@ -31,18 +36,25 @@ final class LocalBattleModePanel extends JPanel {
         position.fill = GridBagConstraints.HORIZONTAL;
         position.insets = new Insets(4, 4, 4, 4);
 
-        JLabel title = new JLabel("LOCAL BATTLE", JLabel.CENTER);
+        JLabel title = new JLabel(computerOpponent ? "CPU BATTLE" : "LOCAL BATTLE", JLabel.CENTER);
         title.setFont(new Font("Courier", Font.BOLD, 28));
         title.setForeground(ArcadeTheme.text());
         add(title, position);
+        rule.setName("battleModeHint");
+        rule.setFont(ArcadeTheme.statusFont());
+        rule.setForeground(ArcadeTheme.muted());
+        position.gridy++;
+        add(rule, position);
         for (GameMode mode : GameMode.values()) {
-            addChoice(mode.displayName().toUpperCase(Locale.ROOT), () -> start.accept(mode), position);
+            addChoice(mode.displayName().toUpperCase(Locale.ROOT), () -> start.accept(mode),
+                () -> showRule(mode), position);
         }
-        addChoice("BACK", back, position);
+        addChoice("BACK", back, () -> rule.setText("RETURN TO MAIN MENU"), position);
         bind(this, WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, KeyEvent.VK_ESCAPE, back);
+        showRule(GameMode.CLASSIC);
     }
 
-    private void addChoice(String label, Runnable action, GridBagConstraints position) {
+    private void addChoice(String label, Runnable action, Runnable selected, GridBagConstraints position) {
         JButton button = new JButton(label);
         MenuButtons.styleActionButton(button);
         button.setFocusable(true);
@@ -50,6 +62,7 @@ final class LocalBattleModePanel extends JPanel {
         button.addFocusListener(new java.awt.event.FocusAdapter() {
             @Override public void focusGained(java.awt.event.FocusEvent event) {
                 button.setBorder(ArcadeTheme.selectedBorder());
+                selected.run();
             }
             @Override public void focusLost(java.awt.event.FocusEvent event) {
                 button.setBorder(ArcadeTheme.restingBorder());
@@ -63,6 +76,15 @@ final class LocalBattleModePanel extends JPanel {
         bind(button, WHEN_FOCUSED, KeyEvent.VK_DOWN, () -> focusChoice(index + 1));
         position.gridy++;
         add(button, position);
+    }
+
+    private void showRule(GameMode mode) {
+        rule.setText(switch (mode) {
+            case ITEM -> "ITEM · 10 LINES PER ITEM";
+            case ITEM_RUSH -> "ITEM RUSH · 3 LINES PER ITEM";
+            case TIME_LIMIT -> "HIGH SCORE WINS AT TIMEOUT";
+            case CLASSIC -> "CLASSIC · STANDARD BATTLE RULES";
+        });
     }
 
     private static void bind(JComponent component, int scope, int key, Runnable action) {

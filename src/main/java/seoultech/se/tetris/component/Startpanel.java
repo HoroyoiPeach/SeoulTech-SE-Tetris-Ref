@@ -15,6 +15,7 @@ public class Startpanel extends JPanel{
     private int width;
     private int height;
     private final MenuButtons<Button> menu = new MenuButtons<>(new Insets(2, 2, 2, 2));
+    private final JLabel hint = new JLabel(" ", SwingConstants.CENTER);
 
     public Startpanel(Maincontainer maincontainer) {
         width = maincontainer.getConfiguredWidth(); height = maincontainer.getConfiguredHeight();
@@ -33,13 +34,13 @@ public class Startpanel extends JPanel{
         };
         titlelabel.setFont(ArcadeTheme.titleFont());
         titlelabel.setForeground(ArcadeTheme.text());
-        titlelabel.setPreferredSize(new Dimension(300, 82));
+        titlelabel.setPreferredSize(new Dimension(300, 72));
 
         // Title 컴포넌트 위치를 위한 제약사항
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridx = 0; gbc.gridy = 0; // grid[0][0]에 위치
         gbc.fill = GridBagConstraints.NONE;
-        gbc.weightx = 0.0; gbc.weighty = 0.3; // 수직 화면의 30% 차지하게 조정
+        gbc.weightx = 0.0; gbc.weighty = 0.2;
 
         add(titlelabel, gbc);  // 타이틀은 위쪽에
 
@@ -47,9 +48,9 @@ public class Startpanel extends JPanel{
         JPanel buttonPanel = new JPanel();
         buttonPanel.setLayout(new GridBagLayout());
         buttonPanel.setOpaque(false); // 투명 배경
-        buttonPanel.setPreferredSize(new Dimension(250, 330)); // 컴포넌트 사이즈 지정
+        buttonPanel.setPreferredSize(new Dimension(250, 350));
 
-        Button startButton = new Button("CLASSIC") {
+        Button startButton = new Button("CLASSIC", "SOLO PLAY") {
             @Override
             protected void isPressed() {
                 Startpanel.this.maincontainer.exitStartEnterGame("Classic");
@@ -63,6 +64,20 @@ public class Startpanel extends JPanel{
             }
         };
         menu.add(buttonPanel, itemButton);
+        Button itemRushButton = new Button("ITEM RUSH") {
+            @Override
+            protected void isPressed() {
+                Startpanel.this.maincontainer.exitStartEnterGame("Item Rush");
+            }
+        };
+        menu.add(buttonPanel, itemRushButton);
+        Button cpuBattleButton = new Button("CPU BATTLE", "BATTLE") {
+            @Override
+            protected void isPressed() {
+                Startpanel.this.maincontainer.enterCpuBattleModes();
+            }
+        };
+        menu.add(buttonPanel, cpuBattleButton);
         Button localBattleButton = new Button("LOCAL BATTLE") {
             @Override
             protected void isPressed() {
@@ -101,10 +116,20 @@ public class Startpanel extends JPanel{
 
         // Button 컴포넌트 위치를 위한 제약사항
         gbc.gridy = 1; // grid[0][1]에 위치
-        gbc.weighty = 0.7; // 수직 화면의 70% 차지하게 조정
-        gbc.insets = new Insets(10, 10, 10, 10);
+        gbc.weighty = 0.7;
+        gbc.insets = new Insets(4, 10, 2, 10);
 
         add(buttonPanel, gbc); // 버튼들은 중앙에
+
+        hint.setName("startMenuHint");
+        hint.setFont(ArcadeTheme.statusFont());
+        hint.setForeground(ArcadeTheme.muted());
+        hint.setPreferredSize(new Dimension(360, 24));
+        gbc.gridy = 2;
+        gbc.weighty = 0.1;
+        gbc.insets = new Insets(0, 10, 0, 10);
+        add(hint, gbc);
+        updateHint();
 
         playerKeyListener = new PlayerKeyListener();
 		addKeyListener(playerKeyListener);
@@ -137,18 +162,32 @@ public class Startpanel extends JPanel{
 
     private void selectUp() {
         menu.move(-1);
+        updateHint();
         this.revalidate();
         this.repaint();
     }
 
     private void selectDown() {
         menu.move(1);
+        updateHint();
         this.revalidate();
         this.repaint();
     }
 
     private void selectEnter() {
         menu.selected().isPressed();
+    }
+
+    private void updateHint() {
+        String selected = menu.selected().text.getText();
+        hint.setText(switch (selected) {
+            case "ITEM" -> "ITEM · 10 LINES PER ITEM";
+            case "ITEM RUSH" -> "ITEM RUSH · 3 LINES PER ITEM";
+            case "CPU BATTLE" -> "PLAY AGAINST THE COMPUTER";
+            case "LOCAL BATTLE" -> "TWO PLAYERS · ONE KEYBOARD";
+            case "P2P BATTLE" -> "TWO COMPUTERS · SAME NETWORK";
+            default -> " ";
+        });
     }
 
     @Override
@@ -161,6 +200,10 @@ public class Startpanel extends JPanel{
         protected JLabel text;
 
         public Button(String buttonName) {
+            this(buttonName, null);
+        }
+
+        public Button(String buttonName, String group) {
             int index = menu.size();
             setLayout(new GridBagLayout());
             setBackground(ArcadeTheme.surface());
@@ -170,17 +213,28 @@ public class Startpanel extends JPanel{
             text.setFont(ArcadeTheme.menuFont());
             text.setForeground(ArcadeTheme.text());
             text.setHorizontalAlignment(JLabel.CENTER);
-            add(text);
+            GridBagConstraints content = new GridBagConstraints();
+            content.gridx = 0;
+            content.gridy = 0;
+            if (group != null) {
+                JLabel groupLabel = new JLabel(group, SwingConstants.CENTER);
+                groupLabel.setFont(ArcadeTheme.statusFont().deriveFont(10f));
+                groupLabel.setForeground(ArcadeTheme.accent());
+                add(groupLabel, content);
+                content.gridy++;
+            }
+            add(text, content);
 
             Dimension labelSize = text.getPreferredSize();
             int panelWidth = Math.max(210, labelSize.width + 44);
-            int panelHeight = labelSize.height + 24;
+            int panelHeight = labelSize.height + 10 + (group == null ? 0 : 14);
             setPreferredSize(new Dimension(panelWidth, panelHeight));
             refreshVisual();
 
             MouseAdapter mouse = new MouseAdapter() {
                 @Override public void mouseEntered(MouseEvent event) {
                     menu.select(index);
+                    updateHint();
                     Startpanel.this.repaint();
                 }
 

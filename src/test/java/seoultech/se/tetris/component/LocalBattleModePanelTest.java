@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.KeyStroke;
 import org.junit.jupiter.api.Test;
 import seoultech.se.tetris.GameMode;
@@ -22,15 +23,40 @@ class LocalBattleModePanelTest {
             var panel = new LocalBattleModePanel(selected::add, () -> exits.add("back"));
             List<JButton> choices = Arrays.stream(panel.getComponents())
                 .filter(JButton.class::isInstance).map(JButton.class::cast).toList();
-            assertEquals(List.of("CLASSIC", "ITEM", "TIME LIMIT", "BACK"),
+            assertEquals(List.of("CLASSIC", "ITEM", "ITEM RUSH", "TIME LIMIT", "BACK"),
                 choices.stream().map(JButton::getText).toList());
             choices.get(0).doClick(0);
             chooseWithKey(choices.get(1), JComponent.WHEN_FOCUSED, KeyEvent.VK_ENTER);
             choices.get(2).doClick(0);
-            assertEquals(List.of(GameMode.CLASSIC, GameMode.ITEM, GameMode.TIME_LIMIT), selected);
             choices.get(3).doClick(0);
+            assertEquals(List.of(GameMode.CLASSIC, GameMode.ITEM, GameMode.ITEM_RUSH,
+                GameMode.TIME_LIMIT), selected);
+            choices.get(4).doClick(0);
             chooseWithKey(panel, JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, KeyEvent.VK_ESCAPE);
             assertEquals(List.of("back", "back"), exits);
+            return null;
+        });
+    }
+
+    @Test
+    void cpuModePickerExplainsRushRulesAndUsesItsOwnTitle() throws Exception {
+        ExistingFeatureFixture.onEdt(() -> {
+            var panel = new LocalBattleModePanel(mode -> {}, () -> {}, true);
+            JLabel title = Arrays.stream(panel.getComponents())
+                .filter(JLabel.class::isInstance).map(JLabel.class::cast)
+                .filter(label -> "CPU BATTLE".equals(label.getText())).findFirst().orElseThrow();
+            JLabel hint = Arrays.stream(panel.getComponents())
+                .filter(JLabel.class::isInstance).map(JLabel.class::cast)
+                .filter(label -> "battleModeHint".equals(label.getName())).findFirst().orElseThrow();
+            assertEquals("CPU BATTLE", title.getText());
+            List<JButton> choices = Arrays.stream(panel.getComponents())
+                .filter(JButton.class::isInstance).map(JButton.class::cast).toList();
+            choices.get(2).requestFocus();
+            for (var listener : choices.get(2).getFocusListeners()) {
+                listener.focusGained(new java.awt.event.FocusEvent(choices.get(2),
+                    java.awt.event.FocusEvent.FOCUS_GAINED));
+            }
+            assertEquals("ITEM RUSH · 3 LINES PER ITEM", hint.getText());
             return null;
         });
     }
