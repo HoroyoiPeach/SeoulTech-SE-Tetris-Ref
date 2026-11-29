@@ -205,6 +205,14 @@ public final class DesktopFocusSmoke {
         onEdt(() -> { target.requestFocusInWindow(); return null; });
     }
 
+    private static void selectClassicWithKeyboard(Robot robot, Startpanel start) throws Exception {
+        // Opening a window under the pointer can select any visible menu row.
+        int index = onEdt(() -> get(start, "menu", MenuButtons.class).selectedIndex());
+        for (int i = 0; i < index; i++) key(robot, KeyEvent.VK_UP);
+        await(robot, () -> get(start, "menu", MenuButtons.class).selectedIndex() == 0,
+            "Classic must be selected before checking a path from the first menu row");
+    }
+
     private static void checkStartAndSettings(Robot robot, Maincontainer frame) throws Exception {
         Startpanel start = onEdt(() -> get(frame, "startPanel", Startpanel.class));
         focus(start);
@@ -226,6 +234,7 @@ public final class DesktopFocusSmoke {
         checkedClick(robot, label(restored, "TETRIS"), "Start: title click must be delivered");
         checkedClick(robot, restored, 0.02, 0.02, "Start: background click must be delivered");
         await(robot, restored::isFocusOwner, "Start: passive content clicks must preserve keyboard focus");
+        selectClassicWithKeyboard(robot, restored);
         key(robot, KeyEvent.VK_DOWN);
         key(robot, KeyEvent.VK_ENTER);
         await(robot, () -> {
@@ -306,9 +315,9 @@ public final class DesktopFocusSmoke {
         focus(start);
         await(robot, start::isFocusOwner,
             "Local Battle: Start panel must own focus before keyboard navigation");
-        key(robot, KeyEvent.VK_DOWN);
-        key(robot, KeyEvent.VK_DOWN);
-        await(robot, () -> get(start, "menu", MenuButtons.class).selectedIndex() == 2,
+        selectClassicWithKeyboard(robot, start);
+        for (int index = 0; index < 4; index++) key(robot, KeyEvent.VK_DOWN);
+        await(robot, () -> get(start, "menu", MenuButtons.class).selectedIndex() == 4,
             "Local Battle: keyboard navigation must select LOCAL BATTLE");
         key(robot, KeyEvent.VK_ENTER);
 
@@ -442,6 +451,7 @@ public final class DesktopFocusSmoke {
             if (!swingInput) robot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
             Toolkit.getDefaultToolkit().removeAWTEventListener(listener);
         }
+        await(robot, game::isFocusOwner, mode + ": game must recover focus after canceled MENU click");
         int previousX = onEdt(() -> game.controller().snapshot().x());
         key(robot, Maincontainer.LEFT);
         await(robot, () -> game.controller().snapshot().x() == previousX - 1,
@@ -594,6 +604,7 @@ public final class DesktopFocusSmoke {
             focus(initial);
             await(robot, () -> frame.isActive() && initial.isFocusOwner(),
                 "Startup: native window must be active before scenarios");
+            selectClassicWithKeyboard(robot, initial);
             key(robot, KeyEvent.VK_DOWN);
             await(robot, () -> get(initial, "menu", MenuButtons.class).selectedIndex() == 1,
                 "Startup: native menu input must work before scenarios");

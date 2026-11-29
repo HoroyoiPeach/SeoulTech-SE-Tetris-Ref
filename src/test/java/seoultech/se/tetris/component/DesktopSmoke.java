@@ -257,8 +257,7 @@ public final class DesktopSmoke {
                 check(frame.getContentPane().getWidth() > 0, "window must have a content area");
                 JPanel start = (JPanel) field(frame, "startPanel");
                 var menuSize = frame.getSize();
-                for (int turn = 0; turn < 3; turn++) key(start, KeyEvent.VK_DOWN);
-                key(start, KeyEvent.VK_ENTER);
+                LocalBattleDesktopSmoke.chooseStart((Startpanel) start, "P2P BATTLE");
                 JPanel canvas = (JPanel) field(frame, "mainPanel");
                 check(canvas.getComponent(0) instanceof P2PPanel p2p && p2p.isShowing(),
                     "P2P battle must open from the keyboard-accessible start menu");
@@ -377,6 +376,12 @@ public final class DesktopSmoke {
                     "reopening the scoreboard must reload mode and difficulty from disk");
                 capture(frame, evidence.resolve("all-scores.png"));
                 key(scoreboard, KeyEvent.VK_ENTER);
+                Startpanel rushMenu = (Startpanel) field(frame, "startPanel");
+                capture(frame, evidence.resolve("challenge-menu.png"));
+                LocalBattleDesktopSmoke.chooseStart(rushMenu, "ITEM RUSH");
+                game = (Gamepanel) field(frame, "gamePanel");
+                check(game.getGameMode() == GameMode.ITEM_RUSH, "solo menu must open Item Rush");
+                key(game, KeyEvent.VK_ESCAPE);
                 frame.setting.clearSetting();
                 frame.setting.exportSetting();
                 ScoreStore.clear();

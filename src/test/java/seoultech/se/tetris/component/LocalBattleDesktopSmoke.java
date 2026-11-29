@@ -90,13 +90,28 @@ public final class LocalBattleDesktopSmoke {
     }
 
     private static LocalBattlePanel enter(Maincontainer frame, GameMode mode) throws Exception {
+        return enter(frame, mode, false);
+    }
+
+    static void chooseStart(Startpanel start, String label) {
+        JLabel caption = find(start, JLabel.class, candidate -> label.equals(candidate.getText()));
+        check(caption != null, "the start menu must contain " + label);
+        for (int i = 0; i < 12; i++) {
+            if (caption.getParent().isOpaque()) {
+                key(start, KeyEvent.VK_ENTER);
+                return;
+            }
+            key(start, KeyEvent.VK_DOWN);
+        }
+        throw new AssertionError("unreachable start option: " + label);
+    }
+
+    private static LocalBattlePanel enter(Maincontainer frame, GameMode mode, boolean cpu) throws Exception {
         return onEdt(() -> {
             Startpanel start = find(frame.getContentPane(), Startpanel.class,
                 candidate -> candidate.isShowing());
             check(start != null, "the actual application must show its start menu");
-            key(start, KeyEvent.VK_DOWN);
-            key(start, KeyEvent.VK_DOWN);
-            key(start, KeyEvent.VK_ENTER);
+            chooseStart(start, cpu ? "CPU BATTLE" : "LOCAL BATTLE");
 
             check(button(frame.getContentPane(), "CLASSIC") != null,
                 "local battle mode selection must offer Classic");
@@ -299,6 +314,7 @@ public final class LocalBattleDesktopSmoke {
         Path data = Files.createTempDirectory("tetris-local-battle-data-");
         Path evidence = Path.of("build/reports/desktop/local-battle");
         Files.createDirectories(evidence);
+        Files.createDirectories(evidence.resolveSibling("cpu-battle"));
         System.setProperty("tetris.dataDir", data.toString());
         ScoreStore.clear();
         ScoreStore.append("BASELINE", 777, Difficulty.HARD, GameMode.ITEM);
@@ -317,6 +333,21 @@ public final class LocalBattleDesktopSmoke {
                 finishWithSyntheticHardDrops(battle, mode);
                 verifyResultRematchAndExit(frame, battle, mode, evidence, baselineScores);
             }
+            LocalBattlePanel cpu = enter(frame, GameMode.ITEM_RUSH, true);
+            var initial = onEdt(() -> cpu.snapshot().second().fixedCells());
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(14);
+            while (onEdt(() -> cpu.snapshot().second().fixedCells().equals(initial))) {
+                check(System.nanoTime() < deadline, "a live CPU must place a piece without player input");
+                Thread.sleep(50);
+            }
+            onEdt(() -> {
+                capture(frame, evidence.resolve("cpu-item-rush.png"));
+                return null;
+            });
+            finishWithSyntheticHardDrops(cpu, GameMode.ITEM_RUSH);
+            verifyResultRematchAndExit(frame, cpu, GameMode.ITEM_RUSH, evidence.resolveSibling("cpu-battle"),
+                baselineScores);
+
         } finally {
             onEdt(() -> {
                 frame.dispose();

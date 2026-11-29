@@ -14,6 +14,7 @@ import java.util.function.Predicate;
 import javax.swing.JButton;
 import javax.swing.JTextField;
 import javax.swing.JLabel;
+import seoultech.se.tetris.GameMode;
 
 import static seoultech.se.tetris.component.LocalBattleDesktopSmoke.capture;
 import static seoultech.se.tetris.component.LocalBattleDesktopSmoke.onEdt;
@@ -54,7 +55,7 @@ final class P2PDesktopSmoke {
             await("menu after saving settings", () -> menu(host) != null);
             onEdt(() -> { click(named(guest, "p2pMenu.SCORE")); return null; });
             await("connected scoreboard", () -> find(guest, c -> c instanceof Scoreboardpanel) != null);
-            onEdt(() -> { click(named(host, "p2pMenu.CLASSIC")); return null; });
+            onEdt(() -> { click(named(host, "p2pMenu.ITEM_RUSH")); return null; });
             await("host readiness while guest views scores", () -> button(host, "START") != null);
             onEdt(() -> {
                 Component scores = find(guest, c -> c instanceof Scoreboardpanel);
@@ -71,6 +72,9 @@ final class P2PDesktopSmoke {
             await("both boards", () -> board(host, "opponentBoard") != null && board(guest, "ownBoard") != null);
             int x = onEdt(() -> board(guest, "ownBoard").snapshot().x());
             onEdt(() -> {
+                check(board(host, "ownBoard").snapshot().mode() == GameMode.ITEM_RUSH
+                        && board(guest, "ownBoard").snapshot().mode() == GameMode.ITEM_RUSH,
+                    "both connected windows must run the selected Item Rush rules");
                 LocalBattleDesktopSmoke.verifyBattleWindow(host, board(host, "ownBoard"), board(host, "opponentBoard"));
                 press(named(guest, "p2pMatch"), KeyEvent.VK_LEFT);
                 return null;
