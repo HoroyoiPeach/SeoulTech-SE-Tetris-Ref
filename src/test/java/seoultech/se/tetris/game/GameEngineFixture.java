@@ -30,6 +30,9 @@ public final class GameEngineFixture {
         for (GameState.FixedCell[] row : state.fixed) Arrays.fill(row, null);
         state.current = current;
         state.next = next;
+        state.held = null;
+        state.currentRotations = 0;
+        state.holdAvailable = true;
         state.x = x;
         state.y = y;
         state.score = 0;
