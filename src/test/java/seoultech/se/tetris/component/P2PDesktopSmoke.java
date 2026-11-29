@@ -71,12 +71,7 @@ final class P2PDesktopSmoke {
             await("both boards", () -> board(host, "opponentBoard") != null && board(guest, "ownBoard") != null);
             int x = onEdt(() -> board(guest, "ownBoard").snapshot().x());
             onEdt(() -> {
-                var monitor = host.getGraphicsConfiguration();
-                var reserved = host.getToolkit().getScreenInsets(monitor);
-                int available = monitor.getBounds().width - reserved.left - reserved.right;
-                int expectedWidth = Math.min(2 * host.getConfiguredWidth() + host.getInsets().left
-                    + host.getInsets().right, available);
-                check(host.getWidth() == expectedWidth, "P2P match must show both boards within the monitor");
+                LocalBattleDesktopSmoke.verifyBattleWindow(host, board(host, "ownBoard"), board(host, "opponentBoard"));
                 press(named(guest, "p2pMatch"), KeyEvent.VK_LEFT);
                 return null;
             });

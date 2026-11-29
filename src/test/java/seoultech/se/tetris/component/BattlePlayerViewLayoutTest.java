@@ -1,17 +1,20 @@
 package seoultech.se.tetris.component;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Font;
+import java.util.stream.Stream;
 import javax.swing.JLabel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class BattlePlayerViewLayoutTest {
     @Test
@@ -71,7 +74,7 @@ class BattlePlayerViewLayoutTest {
             Maincontainer.colorPalette = "Tritanopia";
             SwingUtilities.invokeAndWait(view::refreshTheme);
 
-            assertEquals(Maincontainer.changeColor(Color.RED), score.getForeground());
+            assertEquals(BattleChrome.cyan(), score.getForeground());
             assertTrue(!normal.equals(score.getForeground()));
         } finally {
             Maincontainer.colorPalette = previous;
@@ -90,14 +93,79 @@ class BattlePlayerViewLayoutTest {
         Board board = find(view, Board.class);
         Nextblockpanel preview = find(view, Nextblockpanel.class);
         IncomingAttackPanel incoming = find(view, IncomingAttackPanel.class);
-        assertSame(view, board.getParent(), "local board must remain the direct center component");
         assertEquals(180, board.getPreferredSize().width);
         assertEquals(330, board.getPreferredSize().height);
+        assertEquals(33.0 / 58.0, (double) board.getWidth() / board.getHeight(), 0.01);
+        assertEquals(preview.getWidth(), preview.getHeight(),
+            "local NEXT preview must remain square instead of stretching with the HUD");
         Container information = incoming.getParent();
-        assertSame(view, information.getParent());
-        assertTrue(information.getY() >= board.getY() + board.getHeight(),
-            "local NEXT preview must remain below the board");
-        assertEquals(preview.getParent().getParent(), information);
+        assertTrue(information.getY() >= board.getParent().getY() + board.getHeight(),
+            "narrow local NEXT preview must remain below the board");
+        assertEquals(preview.getParent().getParent().getParent(), information);
+    }
+
+    @Test
+    void wideLocalBattleMovesHudBesideBoardAndUsesTheAvailableHeight() throws Exception {
+        BattlePlayerView view = BattlePlayerView.local("PLAYER 1", "player1");
+
+        SwingUtilities.invokeAndWait(() -> {
+            view.setSize(560, 820);
+            layoutTree(view);
+        });
+
+        Board board = find(view, Board.class);
+        IncomingAttackPanel incoming = find(view, IncomingAttackPanel.class);
+        assertTrue(incoming.getParent().getX() >= board.getParent().getX() + board.getWidth(),
+            "wide local HUD should sit beside the board");
+        assertTrue(board.getHeight() > 650, "wide local board should use the taller battle viewport");
+        assertEquals(33.0 / 58.0, (double) board.getWidth() / board.getHeight(), 0.01);
+    }
+
+    @ParameterizedTest
+    @MethodSource("boundarySizes")
+    void everyBattleBoardAndPreviewKeepTheirRatiosAtResizeBoundaries(
+            boolean local, int width, int height) throws Exception {
+        BattlePlayerView view = local
+            ? BattlePlayerView.local("PLAYER 1", "player1")
+            : new BattlePlayerView("YOU", "own");
+
+        SwingUtilities.invokeAndWait(() -> {
+            view.setSize(width, height);
+            layoutTree(view);
+        });
+
+        Board board = find(view, Board.class);
+        Nextblockpanel preview = find(view, Nextblockpanel.class);
+        assertTrue(board.getWidth() > 0 && board.getHeight() > 0);
+        assertTrue(preview.getWidth() > 0 && preview.getHeight() > 0);
+        assertEquals(33.0 / 58.0, (double) board.getWidth() / board.getHeight(), 0.015);
+        assertEquals(1.0, (double) preview.getWidth() / preview.getHeight(), 0.015);
+        assertContained(view, board);
+        assertContained(view, preview);
+    }
+
+    private static Stream<Arguments> boundarySizes() {
+        return Stream.of(
+            Arguments.of(false, 160, 360),
+            Arguments.of(false, 480, 520),
+            Arguments.of(false, 720, 820),
+            Arguments.of(true, 180, 420),
+            Arguments.of(true, 320, 620),
+            Arguments.of(true, 560, 820));
+    }
+
+    private static void assertContained(Container root, Component child) {
+        int right = 0;
+        int bottom = 0;
+        Component current = child;
+        while (current != root) {
+            right += current.getX();
+            bottom += current.getY();
+            current = current.getParent();
+        }
+        assertTrue(right >= 0 && bottom >= 0);
+        assertTrue(right + child.getWidth() <= root.getWidth());
+        assertTrue(bottom + child.getHeight() <= root.getHeight());
     }
 
     private static void layoutTree(Container container) {

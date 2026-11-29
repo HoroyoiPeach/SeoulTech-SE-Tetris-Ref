@@ -6,6 +6,8 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.List;
@@ -31,6 +33,8 @@ final class BattlePlayerView extends JPanel {
     private final JLabel scoreTitle = new JLabel("Scores", SwingConstants.CENTER);
     private final IncomingAttackPanel incoming;
     private JPanel scoreArea;
+    private final Color accent;
+    private float hudScale = -1f;
 
     BattlePlayerView(String titleText, String componentPrefix) {
         this(titleText, componentPrefix, true);
@@ -43,13 +47,15 @@ final class BattlePlayerView extends JPanel {
     private BattlePlayerView(String titleText, String componentPrefix, boolean classicSidebar) {
         super(new BorderLayout(3, 3));
         this.classicSidebar = classicSidebar;
+        accent = titleText.contains("2") || "OPPONENT".equals(titleText)
+            ? BattleChrome.gold() : BattleChrome.cyan();
         setOpaque(false);
-        setBorder(BorderFactory.createLineBorder(changeColor(Color.DARK_GRAY)));
+        setBorder(BorderFactory.createEmptyBorder(7, 7, 7, 7));
         JPanel heading = new JPanel(new BorderLayout());
         heading.setOpaque(false);
         playerTitle.setText(titleText);
         playerTitle.setFont(new Font(Font.MONOSPACED, Font.BOLD, 15));
-        playerTitle.setForeground(changeColor(Color.DARK_GRAY));
+        playerTitle.setForeground(accent);
         heading.add(playerTitle, BorderLayout.CENTER);
         score.setName(componentPrefix + "Score");
         score.setFont(new Font(Font.MONOSPACED, Font.BOLD, 11));
@@ -60,8 +66,10 @@ final class BattlePlayerView extends JPanel {
         board.setPreferredSize(classicSidebar ? BOARD_SIZE : new Dimension(180, 330));
 
         if (!classicSidebar) {
-            add(board, BorderLayout.CENTER);
-            incoming = originalInformation(componentPrefix);
+            JPanel information = localInformation(componentPrefix);
+            incoming = findIncoming(information);
+            add(new LocalBattleContentPanel(new AspectPanel(board, NORMAL_BOARD_RATIO), information),
+                BorderLayout.CENTER);
             return;
         }
 
@@ -70,7 +78,7 @@ final class BattlePlayerView extends JPanel {
         JPanel nextArea = new JPanel(new BorderLayout());
         nextArea.setOpaque(false);
         nextTitle.setFont(new Font(Font.MONOSPACED, Font.BOLD, 11));
-        nextTitle.setForeground(changeColor(Color.DARK_GRAY));
+        nextTitle.setForeground(BattleChrome.muted());
         nextArea.add(nextTitle, BorderLayout.NORTH);
         nextArea.add(new AspectPanel(next, 1.0), BorderLayout.CENTER);
         JPanel scoreArea = p2pScoreArea();
@@ -84,31 +92,41 @@ final class BattlePlayerView extends JPanel {
     private JPanel p2pScoreArea() {
         scoreArea = new JPanel(new GridLayout(2, 1));
         scoreArea.setOpaque(false);
-        scoreArea.setBorder(BorderFactory.createLineBorder(changeColor(Color.GRAY)));
+        scoreArea.setBackground(BattleChrome.panel());
+        scoreArea.setOpaque(true);
+        scoreArea.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(accent), BorderFactory.createEmptyBorder(2, 8, 2, 8)));
         scoreTitle.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 18));
-        scoreTitle.setForeground(changeColor(Color.GRAY));
+        scoreTitle.setForeground(BattleChrome.muted());
         score.setHorizontalAlignment(SwingConstants.RIGHT);
-        score.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 18));
+        score.setFont(new Font(Font.MONOSPACED, Font.BOLD, 18));
+        score.setForeground(accent);
         scoreArea.add(scoreTitle);
         scoreArea.add(score);
         return scoreArea;
     }
 
-    private IncomingAttackPanel originalInformation(String componentPrefix) {
+    private JPanel localInformation(String componentPrefix) {
         JPanel information = new JPanel(new GridLayout(1, 2, 3, 0));
         information.setOpaque(false);
         next.setName(componentPrefix + "Next");
         JPanel nextArea = new JPanel(new BorderLayout());
         nextArea.setOpaque(false);
         nextTitle.setFont(new Font(Font.MONOSPACED, Font.BOLD, 11));
-        nextTitle.setForeground(changeColor(Color.DARK_GRAY));
+        nextTitle.setForeground(BattleChrome.muted());
         nextArea.add(nextTitle, BorderLayout.NORTH);
-        nextArea.add(next, BorderLayout.CENTER);
+        nextArea.add(new AspectPanel(next, 1.0), BorderLayout.CENTER);
         IncomingAttackPanel originalIncoming = new IncomingAttackPanel(componentPrefix);
         information.add(nextArea);
         information.add(originalIncoming);
-        add(information, BorderLayout.SOUTH);
-        return originalIncoming;
+        return information;
+    }
+
+    private static IncomingAttackPanel findIncoming(JPanel information) {
+        for (java.awt.Component child : information.getComponents()) {
+            if (child instanceof IncomingAttackPanel panel) return panel;
+        }
+        throw new IllegalStateException("Local battle HUD requires an incoming attack panel");
     }
 
     void show(GameSnapshot snapshot,
@@ -120,18 +138,49 @@ final class BattlePlayerView extends JPanel {
     }
 
     void refreshTheme() {
-        setBorder(BorderFactory.createLineBorder(changeColor(Color.DARK_GRAY)));
-        playerTitle.setForeground(changeColor(Color.DARK_GRAY));
-        nextTitle.setForeground(changeColor(Color.DARK_GRAY));
-        scoreTitle.setForeground(changeColor(Color.GRAY));
-        score.setForeground(changeColor(Color.RED));
+        playerTitle.setForeground(accent());
+        nextTitle.setForeground(BattleChrome.muted());
+        scoreTitle.setForeground(BattleChrome.muted());
+        score.setForeground(classicSidebar ? accent() : changeColor(Color.RED));
         if (scoreArea != null) {
-            scoreArea.setBorder(BorderFactory.createLineBorder(changeColor(Color.GRAY)));
+            scoreArea.setBackground(BattleChrome.panel());
+            scoreArea.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(accent()), BorderFactory.createEmptyBorder(2, 8, 2, 8)));
         }
         board.refreshTheme();
         next.refreshTheme();
         incoming.refreshTheme();
         repaint();
+    }
+
+    private Color accent() {
+        return "OPPONENT".equals(playerTitle.getText()) || playerTitle.getText().contains("2")
+            ? BattleChrome.gold() : BattleChrome.cyan();
+    }
+
+    @Override public void doLayout() {
+        super.doLayout();
+        float scale = Math.max(0.75f, Math.min(1.5f,
+            Math.min(getWidth() / 300f, getHeight() / 520f)));
+        if (Math.abs(scale - hudScale) < 0.01f) return;
+        hudScale = scale;
+        applyFontSize(playerTitle, 15f * scale);
+        applyFontSize(nextTitle, 11f * scale);
+        applyFontSize(scoreTitle, 18f * scale);
+        applyFontSize(score, (classicSidebar ? 18f : 11f) * scale);
+        incoming.setHudScale(scale);
+    }
+
+    private static void applyFontSize(JLabel label, float size) {
+        float rounded = Math.max(8f, Math.round(size));
+        if (label.getFont().getSize2D() != rounded) label.setFont(label.getFont().deriveFont(rounded));
+    }
+
+    @Override protected void paintComponent(Graphics graphics) {
+        Graphics2D copy = (Graphics2D) graphics.create();
+        BattleChrome.paintCard(copy, getWidth(), getHeight(), accent(), false);
+        copy.dispose();
+        super.paintComponent(graphics);
     }
 
     /** Keeps the battle board at the same proportions as the normal game board. */
@@ -200,6 +249,56 @@ final class BattlePlayerView extends JPanel {
             int boardWidth = Math.max(0, width - informationWidth - gap);
             board.setBounds(0, 0, boardWidth, height);
             information.setBounds(boardWidth + gap, 0, informationWidth, height);
+        }
+    }
+
+    /** Uses a bottom HUD when narrow and moves it beside the board when the player column widens. */
+    private static final class LocalBattleContentPanel extends JPanel {
+        private static final long serialVersionUID = 1L;
+        private static final int GAP = 5;
+        private static final int SIDE_HUD_THRESHOLD = 380;
+        private final JComponent board;
+        private final JComponent information;
+        private boolean sideHud;
+
+        private LocalBattleContentPanel(JComponent board, JComponent information) {
+            this.board = board;
+            this.information = information;
+            setOpaque(false);
+            setLayout(null);
+            add(board);
+            add(information);
+        }
+
+        @Override public Dimension getPreferredSize() {
+            Dimension boardSize = board.getPreferredSize();
+            return new Dimension(boardSize.width, boardSize.height + GAP + 110);
+        }
+
+        @Override public void doLayout() {
+            int width = getWidth();
+            int height = getHeight();
+            if (width >= SIDE_HUD_THRESHOLD) {
+                setSideHud(true);
+                int informationWidth = Math.min(180, Math.max(120, width * 30 / 100));
+                int boardWidth = Math.max(0, width - informationWidth - GAP);
+                board.setBounds(0, 0, boardWidth, height);
+                information.setBounds(boardWidth + GAP, 0, informationWidth, height);
+                return;
+            }
+            setSideHud(false);
+            int informationHeight = Math.min(height,
+                Math.max(information.getPreferredSize().height, Math.max(88, height / 4)));
+            int boardHeight = Math.max(0, height - informationHeight - GAP);
+            board.setBounds(0, 0, width, boardHeight);
+            information.setBounds(0, boardHeight + GAP, width, informationHeight);
+        }
+
+        private void setSideHud(boolean value) {
+            if (sideHud == value) return;
+            sideHud = value;
+            information.setLayout(value ? new GridLayout(2, 1, 0, GAP)
+                : new GridLayout(1, 2, GAP, 0));
         }
     }
 

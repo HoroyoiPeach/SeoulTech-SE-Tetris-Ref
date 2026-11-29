@@ -122,6 +122,7 @@ public final class LocalBattleDesktopSmoke {
     }
 
     static void verifyDisplay(Maincontainer frame, String size, String palette) throws Exception {
+        var menuSize = frame.getSize();
         LocalBattlePanel battle = enter(frame, GameMode.CLASSIC);
         frame.validate();
         Board first = (Board) named(battle, "player1Board");
@@ -141,9 +142,39 @@ public final class LocalBattleDesktopSmoke {
             label + " boards must not overlap or leave the configured canvas");
         check(usesCurrentPieceColor(first) && usesCurrentPieceColor(second),
             label + " must paint both active pieces with the selected palette");
+        verifyBattleWindow(frame, first, second);
 
         button(battle, "MENU").doClick();
         check(!battle.isRunning(), label + " display check must stop the match on exit");
+        check(!frame.isResizable() && frame.getSize().equals(menuSize),
+            label + " leaving a resized match must restore the configured menu window");
+    }
+
+    static void verifyBattleWindow(Maincontainer window, Board first, Board second) {
+        var initial = window.getSize();
+        var monitor = window.getGraphicsConfiguration();
+        var screen = monitor.getBounds();
+        var reserved = window.getToolkit().getScreenInsets(monitor);
+        var trim = window.getInsets();
+        int availableWidth = screen.width - reserved.left - reserved.right - trim.left - trim.right;
+        int availableHeight = screen.height - reserved.top - reserved.bottom - trim.top - trim.bottom;
+        double scale = Math.min(1, Math.min(availableWidth / (2.0 * window.getConfiguredWidth()),
+            availableHeight / (double) window.getConfiguredHeight()));
+        check(window.isResizable() && Math.abs(initial.width - trim.left - trim.right
+                - 2 * window.getConfiguredWidth() * scale) <= 1
+                && Math.abs(initial.height - trim.top - trim.bottom - window.getConfiguredHeight() * scale) <= 1,
+            "battle window must open wide with both dimensions fitted to the monitor");
+        var minimum = window.getMinimumSize();
+        for (var size : List.of(minimum, new java.awt.Dimension(initial.width, minimum.height), initial)) {
+            window.setSize(size);
+            window.validate();
+            for (Board board : List.of(first, second)) {
+                check(board.getWidth() > 0 && Math.abs(board.getWidth() - board.getHeight() * 330.0 / 580) <= 2,
+                    "resizing must preserve the regular board proportions: " + board.getSize());
+                check(board.getVisibleRect().equals(new java.awt.Rectangle(board.getSize())),
+                    "both boards must stay fully visible without scrolling");
+            }
+        }
     }
 
     private static boolean usesCurrentPieceColor(Board board) {

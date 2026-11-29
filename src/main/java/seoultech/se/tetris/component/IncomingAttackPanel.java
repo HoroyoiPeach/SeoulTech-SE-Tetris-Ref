@@ -1,10 +1,9 @@
 package seoultech.se.tetris.component;
 
-import static seoultech.se.tetris.component.Maincontainer.changeColor;
-
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -24,26 +23,32 @@ final class IncomingAttackPanel extends JPanel {
     IncomingAttackPanel(String componentPrefix) {
         super(new BorderLayout(0, 3));
         setOpaque(false);
-        setBorder(BorderFactory.createLineBorder(changeColor(Color.GRAY)));
+        setBorder(BorderFactory.createEmptyBorder(6, 5, 5, 5));
         title.setName(componentPrefix + "Incoming");
         title.setFont(new Font(Font.MONOSPACED, Font.BOLD, 11));
-        title.setForeground(changeColor(Color.RED));
+        title.setForeground(BattleChrome.alert());
         rows.setName(componentPrefix + "IncomingRows");
         rows.setEditable(false);
         rows.setFocusable(false);
         rows.setOpaque(false);
         rows.setFont(new Font(Font.MONOSPACED, Font.BOLD, 8));
-        rows.setForeground(changeColor(Color.GRAY));
+        rows.setForeground(BattleChrome.muted());
         add(title, BorderLayout.NORTH);
         add(rows, BorderLayout.CENTER);
         showRows(List.of());
     }
 
     void refreshTheme() {
-        setBorder(BorderFactory.createLineBorder(changeColor(Color.GRAY)));
-        title.setForeground(changeColor(Color.RED));
-        rows.setForeground(changeColor(Color.GRAY));
+        title.setForeground(BattleChrome.alert());
+        rows.setForeground(BattleChrome.muted());
         repaint();
+    }
+
+    void setHudScale(float scale) {
+        float titleSize = Math.max(8f, Math.round(11f * scale));
+        float rowSize = Math.max(7f, Math.round(8f * scale));
+        if (title.getFont().getSize2D() != titleSize) title.setFont(title.getFont().deriveFont(titleSize));
+        if (rows.getFont().getSize2D() != rowSize) rows.setFont(rows.getFont().deriveFont(rowSize));
     }
 
     void showRows(List<AttackRow> attacks) {
@@ -57,6 +62,15 @@ final class IncomingAttackPanel extends JPanel {
             }
         }
         rows.setText(shapes.toString());
+        setToolTipText(safeRows.isEmpty() ? "No incoming lines" : safeRows.size() + " incoming lines");
+        repaint();
+    }
+
+    @Override protected void paintComponent(Graphics graphics) {
+        Graphics2D copy = (Graphics2D) graphics.create();
+        BattleChrome.paintCard(copy, getWidth(), getHeight(), BattleChrome.alert(), !rows.getText().isEmpty());
+        copy.dispose();
+        super.paintComponent(graphics);
     }
 
     JLabel title() {

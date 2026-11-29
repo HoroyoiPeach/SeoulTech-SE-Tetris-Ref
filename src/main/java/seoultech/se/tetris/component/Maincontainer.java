@@ -184,6 +184,7 @@ public class Maincontainer extends JFrame{
     }
 
     private void enterLocalBattle(GameMode mode) {
+        sizeWindowForGame(true);
         audio().play(Effect.START);
         localBattlePanel = new LocalBattlePanel(this, mode, this::returnFromLocalBattle);
         showBattleCard(localBattlePanel, "LocalBattle");
@@ -205,6 +206,7 @@ public class Maincontainer extends JFrame{
             localBattlePanel = null;
         }
         mainPanel.removeAll();
+        sizeWindowForGame(false);
         enterStart();
     }
 
@@ -276,7 +278,12 @@ public class Maincontainer extends JFrame{
         setVisible(true);
     }
 
-    private void sizeWindowForGame(boolean twoPlayerNetworkScreen) {
+    private void sizeWindowForGame(boolean battle) {
+        if (!battle && isResizable() && (getExtendedState() & Frame.MAXIMIZED_BOTH) != 0) {
+            setExtendedState(Frame.NORMAL);
+        }
+        setMinimumSize(null);
+        setResizable(battle);
         if (!isDisplayable()) addNotify(); // Obtain native frame decorations before sizing.
         GraphicsConfiguration monitor = getGraphicsConfiguration();
         Rectangle workArea = new Rectangle(monitor.getBounds());
@@ -286,9 +293,24 @@ public class Maincontainer extends JFrame{
         Insets frame = getInsets();
         int availableWidth = Math.max(1, workArea.width - frame.left - frame.right);
         int availableHeight = Math.max(1, workArea.height - frame.top - frame.bottom);
-        // Keep both network boards in view together on smaller displays.
-        int width = twoPlayerNetworkScreen ? Math.min(WIDTH * 2, availableWidth) : WIDTH;
-        int height = twoPlayerNetworkScreen ? Math.min(HEIGHT, availableHeight) : HEIGHT;
+        if (battle) {
+            // Open at the equivalent of two regular canvases, scaled together to this monitor.
+            double scale = Math.min(1.0, Math.min(availableWidth / (2.0 * WIDTH),
+                availableHeight / (double) HEIGHT));
+            int width = Math.max(1, (int) Math.floor(WIDTH * 2 * scale));
+            int height = Math.max(1, (int) Math.floor(HEIGHT * scale));
+            Dimension floor = new Dimension(Math.min(width, 640), Math.min(height, 420));
+            // The P2P viewport keeps the live connection attached and follows the resized frame.
+            mainPanel.setPreferredSize(floor);
+            setMinimumSize(new Dimension(floor.width + frame.left + frame.right,
+                floor.height + frame.top + frame.bottom));
+            setSize(width + frame.left + frame.right, height + frame.top + frame.bottom);
+            validate();
+            keepWindowOnScreen(workArea);
+            return;
+        }
+        int width = WIDTH;
+        int height = HEIGHT;
         mainPanel.setPreferredSize(new Dimension(width, height));
         boolean keepConnectedContent = p2pPanel != null;
         boolean contentInstalled = SwingUtilities.isDescendingFrom(mainPanel, this);
@@ -312,6 +334,10 @@ public class Maincontainer extends JFrame{
                 Math.min(availableHeight, height + barHeight)));
         }
         pack();
+        keepWindowOnScreen(workArea);
+    }
+
+    private void keepWindowOnScreen(Rectangle workArea) {
         setLocation(Math.clamp(getX(), workArea.x, Math.max(workArea.x, workArea.x + workArea.width - getWidth())),
             Math.clamp(getY(), workArea.y, Math.max(workArea.y, workArea.y + workArea.height - getHeight())));
     }
