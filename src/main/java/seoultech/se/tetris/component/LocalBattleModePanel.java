@@ -1,6 +1,6 @@
 package seoultech.se.tetris.component;
 
-import java.awt.Color;
+import java.awt.Graphics;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -24,7 +24,7 @@ final class LocalBattleModePanel extends JPanel {
 
     LocalBattleModePanel(Consumer<GameMode> start, Runnable back) {
         super(new GridBagLayout());
-        setBackground(Maincontainer.changeColor(Color.LIGHT_GRAY));
+        setBackground(ArcadeTheme.background());
         GridBagConstraints position = new GridBagConstraints();
         position.gridx = 0;
         position.gridy = 0;
@@ -33,6 +33,7 @@ final class LocalBattleModePanel extends JPanel {
 
         JLabel title = new JLabel("LOCAL BATTLE", JLabel.CENTER);
         title.setFont(new Font("Courier", Font.BOLD, 28));
+        title.setForeground(ArcadeTheme.text());
         add(title, position);
         for (GameMode mode : GameMode.values()) {
             addChoice(mode.displayName().toUpperCase(Locale.ROOT), () -> start.accept(mode), position);
@@ -43,6 +44,17 @@ final class LocalBattleModePanel extends JPanel {
 
     private void addChoice(String label, Runnable action, GridBagConstraints position) {
         JButton button = new JButton(label);
+        MenuButtons.styleActionButton(button);
+        button.setFocusable(true);
+        button.setOpaque(true);
+        button.addFocusListener(new java.awt.event.FocusAdapter() {
+            @Override public void focusGained(java.awt.event.FocusEvent event) {
+                button.setBorder(ArcadeTheme.selectedBorder());
+            }
+            @Override public void focusLost(java.awt.event.FocusEvent event) {
+                button.setBorder(ArcadeTheme.restingBorder());
+            }
+        });
         int index = choices.size();
         choices.add(button);
         button.addActionListener(event -> action.run());
@@ -59,6 +71,11 @@ final class LocalBattleModePanel extends JPanel {
         component.getActionMap().put(stroke, new AbstractAction() {
             @Override public void actionPerformed(ActionEvent event) { action.run(); }
         });
+    }
+
+    @Override protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        ArcadeTheme.paintBackdrop(this, graphics);
     }
 
     void focusChoice(int index) {

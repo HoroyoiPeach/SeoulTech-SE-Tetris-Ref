@@ -2,12 +2,9 @@ package seoultech.se.tetris.component;
 
 import java.awt.GridBagConstraints;
 import java.awt.Insets;
-import java.awt.Color;
-import java.awt.Font;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.AbstractButton;
-import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 import javax.swing.plaf.basic.BasicButtonUI;
 
@@ -26,13 +23,13 @@ final class MenuButtons<T extends JPanel> {
 
     static void styleActionButton(AbstractButton button) {
         button.setUI(new BasicButtonUI());
-        button.setFont(new Font("Courier", Font.BOLD, 16));
-        button.setForeground(Maincontainer.changeColor(Color.BLACK));
-        button.setBackground(Maincontainer.changeColor(Color.GRAY));
-        button.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
-        button.setContentAreaFilled(false);
+        button.setFont(ArcadeTheme.menuFont());
+        button.setForeground(ArcadeTheme.text());
+        button.setBackground(ArcadeTheme.surface());
+        button.setBorder(ArcadeTheme.restingBorder());
+        button.setContentAreaFilled(true);
         button.setFocusPainted(false);
-        button.setRolloverEnabled(false);
+        button.setRolloverEnabled(true);
         button.setFocusable(false);
     }
 
@@ -49,9 +46,14 @@ final class MenuButtons<T extends JPanel> {
     }
 
     void move(int direction) {
+        select(Math.floorMod(currentSelected + direction, buttons.size()));
+    }
+
+    void select(int index) {
         selected().setOpaque(false);
-        currentSelected = Math.floorMod(currentSelected + direction, buttons.size());
+        currentSelected = Math.floorMod(index, buttons.size());
         selected().setOpaque(true);
+        for (T button : buttons) button.repaint();
     }
 
     T selected() {
@@ -60,5 +62,9 @@ final class MenuButtons<T extends JPanel> {
 
     int selectedIndex() {
         return currentSelected;
+    }
+
+    int size() {
+        return buttons.size();
     }
 }

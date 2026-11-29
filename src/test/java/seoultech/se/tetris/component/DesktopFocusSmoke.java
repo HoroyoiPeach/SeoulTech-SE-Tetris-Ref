@@ -208,10 +208,23 @@ public final class DesktopFocusSmoke {
         Startpanel start = onEdt(() -> get(frame, "startPanel", Startpanel.class));
         focus(start);
         await(robot, start::isFocusOwner, "Start: panel must initially own keyboard focus");
-        checkedClick(robot, label(start, "TETRIS"), "Start: title click must be delivered");
-        checkedClick(robot, start, 0.02, 0.02, "Start: background click must be delivered");
         checkedClick(robot, label(start, "CLASSIC"), "Start: menu label click must be delivered");
-        await(robot, start::isFocusOwner, "Start: content clicks must preserve keyboard focus");
+        await(robot, () -> {
+            Gamepanel game = get(frame, "gamePanel", Gamepanel.class);
+            return game != null && game.isShowing() && game.getGameMode() == GameMode.CLASSIC;
+        }, "Start: native menu click must open Classic mode");
+        key(robot, KeyEvent.VK_ESCAPE);
+        await(robot, () -> {
+            Startpanel current = get(frame, "startPanel", Startpanel.class);
+            return current != null && current.isShowing();
+        }, "Start: native Escape must restore the menu after mouse activation");
+
+        Startpanel restored = onEdt(() -> get(frame, "startPanel", Startpanel.class));
+        focus(restored);
+        await(robot, restored::isFocusOwner, "Start: restored panel must own keyboard focus");
+        checkedClick(robot, label(restored, "TETRIS"), "Start: title click must be delivered");
+        checkedClick(robot, restored, 0.02, 0.02, "Start: background click must be delivered");
+        await(robot, restored::isFocusOwner, "Start: passive content clicks must preserve keyboard focus");
         key(robot, KeyEvent.VK_DOWN);
         key(robot, KeyEvent.VK_ENTER);
         await(robot, () -> {

@@ -13,7 +13,6 @@ import java.awt.geom.AffineTransform;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
-import javax.swing.border.CompoundBorder;
 import seoultech.se.tetris.game.GameSnapshot;
 
 /** Renders the immutable next-piece copy published by the engine. */
@@ -28,11 +27,10 @@ public final class Nextblockpanel extends JComponent {
     }
 
     void refreshTheme() {
-        setBackground(changeColor(Color.BLACK));
-        CompoundBorder border = BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(changeColor(Color.GRAY), 10),
-            BorderFactory.createLineBorder(changeColor(Color.DARK_GRAY), 5));
-        setBorder(border);
+        setBackground(ArcadeTheme.background());
+        setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(ArcadeTheme.line()),
+            BorderFactory.createMatteBorder(5, 5, 5, 5, ArcadeTheme.surface())));
         repaint();
     }
 
@@ -51,7 +49,7 @@ public final class Nextblockpanel extends JComponent {
         Graphics2D g = (Graphics2D) graphics.create();
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(changeColor(Color.BLACK));
+            g.setColor(getBackground());
             g.fillRect(0, 0, getWidth(), getHeight());
             if (piece == null) return;
 

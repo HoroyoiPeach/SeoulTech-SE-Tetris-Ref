@@ -2,11 +2,11 @@ package seoultech.se.tetris.component;
 
 import javax.swing.*;
 
-import static seoultech.se.tetris.component.Maincontainer.changeColor;
-
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 
 public class Startpanel extends JPanel{
 
@@ -21,13 +21,19 @@ public class Startpanel extends JPanel{
         this.maincontainer = maincontainer;
         setPreferredSize(new Dimension(width, height));
 		setLayout(new GridBagLayout()); // 컴포넌트 간의 배치를 자유롭게 하기 위해서 GridBagLayout을 사용
-		setBackground(changeColor(Color.LIGHT_GRAY)); // background color로 light gray
+		setBackground(ArcadeTheme.background());
 		setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20)); // padding 값 조절, 필요 시 제거 가능
 
 		// Title 컴포넌트 만들기
-        JLabel titlelabel = new JLabel("TETRIS", SwingConstants.CENTER);
-        titlelabel.setFont(new Font("Courier", Font.BOLD, 56));
-        titlelabel.setForeground(changeColor(Color.WHITE));
+        JLabel titlelabel = new JLabel("TETRIS", SwingConstants.CENTER) {
+            @Override protected void paintComponent(Graphics graphics) {
+                super.paintComponent(graphics);
+                ArcadeTheme.paintTitleAccent(this, graphics);
+            }
+        };
+        titlelabel.setFont(ArcadeTheme.titleFont());
+        titlelabel.setForeground(ArcadeTheme.text());
+        titlelabel.setPreferredSize(new Dimension(300, 82));
 
         // Title 컴포넌트 위치를 위한 제약사항
         GridBagConstraints gbc = new GridBagConstraints();
@@ -41,7 +47,7 @@ public class Startpanel extends JPanel{
         JPanel buttonPanel = new JPanel();
         buttonPanel.setLayout(new GridBagLayout());
         buttonPanel.setOpaque(false); // 투명 배경
-        buttonPanel.setPreferredSize(new Dimension(200, 300)); // 컴포넌트 사이즈 지정
+        buttonPanel.setPreferredSize(new Dimension(250, 330)); // 컴포넌트 사이즈 지정
 
         Button startButton = new Button("CLASSIC") {
             @Override
@@ -145,25 +151,71 @@ public class Startpanel extends JPanel{
         menu.selected().isPressed();
     }
 
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        ArcadeTheme.paintBackdrop(this, graphics);
+    }
+
     private class Button extends JPanel {
 
         protected JLabel text;
 
         public Button(String buttonName) {
+            int index = menu.size();
             setLayout(new GridBagLayout());
-            setBackground(changeColor(Color.GRAY));
+            setBackground(ArcadeTheme.surface());
             setOpaque(false);
 
             text = new JLabel(buttonName, SwingConstants.CENTER);
-            text.setFont(new Font("Courier", Font.BOLD, 16));
-            text.setForeground(changeColor(Color.BLACK));
+            text.setFont(ArcadeTheme.menuFont());
+            text.setForeground(ArcadeTheme.text());
             text.setHorizontalAlignment(JLabel.CENTER);
             add(text);
 
             Dimension labelSize = text.getPreferredSize();
-            int panelWidth = labelSize.width + 20;
-            int panelHeight = labelSize.height + 20;
+            int panelWidth = Math.max(210, labelSize.width + 44);
+            int panelHeight = labelSize.height + 24;
             setPreferredSize(new Dimension(panelWidth, panelHeight));
+            refreshVisual();
+
+            MouseAdapter mouse = new MouseAdapter() {
+                @Override public void mouseEntered(MouseEvent event) {
+                    menu.select(index);
+                    Startpanel.this.repaint();
+                }
+
+                @Override public void mouseClicked(MouseEvent event) {
+                    menu.select(index);
+                    isPressed();
+                }
+            };
+            addMouseListener(mouse);
+            text.addMouseListener(mouse);
+        }
+
+        @Override public void setOpaque(boolean selected) {
+            super.setOpaque(selected);
+            if (text != null) refreshVisual();
+        }
+
+        private void refreshVisual() {
+            setBorder(isOpaque() ? ArcadeTheme.selectedBorder() : ArcadeTheme.restingBorder());
+            text.setForeground(isOpaque() ? ArcadeTheme.gold() : ArcadeTheme.text());
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            if (isOpaque()) paintSelectionMarker(graphics);
+        }
+
+        private void paintSelectionMarker(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setColor(ArcadeTheme.accent());
+            int marker = 6;
+            int y = (getHeight() - marker) / 2;
+            g.fillRect(9, y, marker, marker);
+            g.fillRect(getWidth() - 15, y, marker, marker);
+            g.dispose();
         }
 
         protected void isPressed() {}

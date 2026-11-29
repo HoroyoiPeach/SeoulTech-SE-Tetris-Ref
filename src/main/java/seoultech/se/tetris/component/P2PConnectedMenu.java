@@ -1,10 +1,6 @@
 package seoultech.se.tetris.component;
 
-import static seoultech.se.tetris.component.Maincontainer.changeColor;
-
-import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -53,12 +49,18 @@ final class P2PConnectedMenu extends JPanel {
         GridBagConstraints headingPosition = new GridBagConstraints();
         headingPosition.gridx = 0;
         headingPosition.gridy = 0;
-        JLabel title = new JLabel("TETRIS", SwingConstants.CENTER);
-        title.setFont(new Font("Courier", Font.BOLD, 56));
-        title.setForeground(changeColor(Color.WHITE));
+        JLabel title = new JLabel("TETRIS", SwingConstants.CENTER) {
+            @Override protected void paintComponent(java.awt.Graphics graphics) {
+                super.paintComponent(graphics);
+                ArcadeTheme.paintTitleAccent(this, graphics);
+            }
+        };
+        title.setFont(ArcadeTheme.titleFont());
+        title.setForeground(ArcadeTheme.text());
+        title.setPreferredSize(new Dimension(300, 82));
         heading.add(title, headingPosition);
         connection.setName("p2pConnectedStatus");
-        connection.setFont(new Font(Font.MONOSPACED, Font.BOLD, 12));
+        connection.setFont(ArcadeTheme.statusFont());
         headingPosition.gridy = 1;
         heading.add(connection, headingPosition);
 
@@ -72,7 +74,7 @@ final class P2PConnectedMenu extends JPanel {
         JPanel buttons = new JPanel(new GridBagLayout());
         buttons.setName("p2pConnectedMenuChoices");
         buttons.setOpaque(false);
-        buttons.setPreferredSize(new Dimension(200, 300));
+        buttons.setPreferredSize(new Dimension(250, 330));
         addChoice(buttons, "CLASSIC", () -> choose(GameMode.CLASSIC));
         addChoice(buttons, "ITEM", () -> choose(GameMode.ITEM));
         addChoice(buttons, "TIME LIMIT", () -> choose(GameMode.TIME_LIMIT));
@@ -169,10 +171,15 @@ final class P2PConnectedMenu extends JPanel {
     }
 
     void refreshTheme() {
-        setBackground(changeColor(Color.LIGHT_GRAY));
-        connection.setForeground(changeColor(Color.DARK_GRAY));
+        setBackground(ArcadeTheme.background());
+        connection.setForeground(ArcadeTheme.accent());
         for (Choice choice : choices) choice.refreshTheme();
         repaint();
+    }
+
+    @Override
+    protected void paintComponent(java.awt.Graphics graphics) {
+        ArcadeTheme.paintBackdrop(this, graphics);
     }
 
     private final class Choice extends JPanel {
@@ -187,10 +194,11 @@ final class P2PConnectedMenu extends JPanel {
             setName("p2pMenu." + text.replace(' ', '_'));
             setOpaque(false);
             label = new JLabel(text, SwingConstants.CENTER);
-            label.setFont(new Font("Courier", Font.BOLD, 16));
+            label.setFont(ArcadeTheme.menuFont());
             add(label);
             Dimension labelSize = label.getPreferredSize();
-            setPreferredSize(new Dimension(labelSize.width + 20, labelSize.height + 20));
+            setPreferredSize(new Dimension(Math.max(210, labelSize.width + 44), labelSize.height + 24));
+            refreshVisual();
             MouseAdapter mouse = new MouseAdapter() {
                 @Override public void mouseEntered(MouseEvent event) { select(index); }
                 @Override public void mouseClicked(MouseEvent event) {
@@ -204,7 +212,7 @@ final class P2PConnectedMenu extends JPanel {
 
         private void setChoiceEnabled(boolean value) {
             enabled = value;
-            label.setForeground(changeColor(value ? Color.BLACK : Color.DARK_GRAY));
+            refreshVisual();
         }
 
         private boolean isChoiceEnabled() {
@@ -216,8 +224,31 @@ final class P2PConnectedMenu extends JPanel {
         }
 
         private void refreshTheme() {
-            setBackground(changeColor(Color.GRAY));
-            label.setForeground(changeColor(enabled ? Color.BLACK : Color.DARK_GRAY));
+            setBackground(ArcadeTheme.surface());
+            refreshVisual();
+        }
+
+        @Override public void setOpaque(boolean selected) {
+            super.setOpaque(selected);
+            if (label != null) refreshVisual();
+        }
+
+        private void refreshVisual() {
+            setBorder(isOpaque() ? ArcadeTheme.selectedBorder() : ArcadeTheme.restingBorder());
+            label.setForeground(!enabled
+                ? ArcadeTheme.muted() : isOpaque() ? ArcadeTheme.gold() : ArcadeTheme.text());
+        }
+
+        @Override protected void paintComponent(java.awt.Graphics graphics) {
+            super.paintComponent(graphics);
+            if (isOpaque()) {
+                java.awt.Graphics2D g = (java.awt.Graphics2D) graphics.create();
+                g.setColor(ArcadeTheme.accent());
+                int y = (getHeight() - 6) / 2;
+                g.fillRect(9, y, 6, 6);
+                g.fillRect(getWidth() - 15, y, 6, 6);
+                g.dispose();
+            }
         }
     }
 }
