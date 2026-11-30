@@ -20,7 +20,7 @@
 | `CLASSIC` | 일반 블록으로 게임 시작 |
 | `ITEM` | 누적 10줄마다 아이템 1개 |
 | `ITEM RUSH` | 누적 3줄마다 아이템 1개 |
-| `CPU BATTLE` | 모드를 선택하고 컴퓨터와 1대1 대전 |
+| `CPU BATTLE` | 모드와 CPU 레벨을 선택하고 컴퓨터와 1대1 대전 |
 | `LOCAL BATTLE` | 한 키보드로 2인 대전 |
 | `P2P BATTLE` | 같은 네트워크의 다른 PC와 2인 대전 |
 | `MENU` | 설정 화면 열기 |
@@ -31,7 +31,15 @@
 
 ### 컴퓨터 대전
 
-`CPU BATTLE`에서 `CLASSIC`, `ITEM`, `ITEM RUSH`, `TIME LIMIT` 중 하나를 고른다. 왼쪽 보드는 내가 조작하고 오른쪽 보드는 컴퓨터가 자기 블록을 움직인다. 일시정지는 양쪽에 적용된다. 경기가 끝나면 이긴 쪽 보드 중앙에 `WIN`, 진 쪽에 `LOSE`가 뜬다. 무승부면 양쪽 모두 `DRAW`다. `NEW MATCH`로 같은 모드를 다시 플레이할 수 있다. 대전 점수는 결과 화면에서 확인한다.
+`CPU BATTLE`에서 `CLASSIC`, `ITEM`, `ITEM RUSH`, `TIME LIMIT` 중 하나를 고른 뒤 CPU 레벨을 선택한다. 기본 선택은 `NORMAL`이며 ↑·↓와 Enter 또는 마우스로 고를 수 있다. Esc로 모드 선택에 돌아간다. 왼쪽 보드는 내가 조작하고 오른쪽 보드는 컴퓨터가 자기 블록을 움직인다. 일시정지는 양쪽에 적용된다. 경기가 끝나면 이긴 쪽 보드 중앙에 `WIN`, 진 쪽에 `LOSE`가 뜬다. 무승부면 양쪽 모두 `DRAW`다. `NEW MATCH`로 같은 모드를 다시 플레이할 수 있다. 대전 점수는 결과 화면에서 확인한다.
+
+| CPU 레벨 | 행동 간격 | 블록을 놓는 방식 |
+|---|---|---|
+| `EASY` | 1초 | 현재 블록의 위치를 고른다. 홀드는 사용하지 않는다. |
+| `NORMAL` | 0.7초 | 현재 블록과 홀드 후보를 비교한다. |
+| `HARD` | 0.5초 | 배치 후보를 평가할 때 다음 블록을 놓을 자리도 살펴본다. |
+
+CPU 레벨은 상대의 행동만 바꾼다. 내 블록의 낙하 속도에는 기존 게임 난이도가 적용된다.
 
 ### 로컬 2인 대전
 
@@ -145,7 +153,8 @@ P는 기존처럼 두 행을 삭제하며 위의 블록을 행 단위로 내린�
 | `Change Keys` | Rotate, Down, Left, Right, Pause, Hard Drop, Hold 변경 |
 | `Reset Scoreboard` | 저장된 모든 순위 기록 즉시 삭제 |
 | `Color Option` | Normal, Protanopia, Deuteranopia, Tritanopia 순환 |
-| `Difficulty` | Easy, Normal, Hard 순환 |
+| `Difficulty` | 보드의 게임 난이도. Easy, Normal, Hard 순환 |
+| `Sound` | On·Off. 배경음과 게임 효과음, 메뉴 이동음과 버튼 확인음을 함께 켜거나 끈다. |
 | `Time Limit (sec)` | 시간제한 대전 길이를 60·180·300초 중에서 선택. P2P는 호스트의 설정 사용 |
 | `Reset setting` | 화면 크기·키·색상·난이도·제한시간을 기본값으로 되돌림 |
 | `Save and Exit` | 현재 설정을 파일에 저장하고 시작 메뉴로 이동 |

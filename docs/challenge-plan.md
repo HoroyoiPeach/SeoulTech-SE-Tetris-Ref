@@ -10,7 +10,7 @@
 
 ## 1. 컴퓨터 대전 구현
 
-CPU는 PDF에 제시된 0.5~1초 범위 안에서 **0.7초마다 자기 보드를 읽고 명령 하나**를 결정한다. 블록을 놓을 후보 위치를 비교해 완성 줄이 많고 빈 구멍과 쌓인 높이가 작은 곳을 선호한다. 홀드가 유리하면 보관한 블록도 사용한다. 사람과 CPU의 입력은 같은 대전 엔진으로 들어가므로 줄 삭제·공격·승패 규칙을 공유한다. [CPU 판단 코드](../src/main/java/seoultech/se/tetris/component/CpuOpponent.java) · [대전 엔진](../src/main/java/seoultech/se/tetris/game/BattleMatch.java)
+CPU는 PDF에 제시된 0.5~1초 범위 안에서 **Easy는 1초, Normal은 0.7초, Hard는 0.5초마다 자기 보드를 읽고 명령 하나**를 결정한다. 블록을 놓을 후보 위치를 비교해 완성 줄이 많고 빈 구멍과 쌓인 높이가 작은 곳을 선호한다. Normal과 Hard는 홀드도 고려한다. Hard는 다음 블록을 놓았을 때의 보드까지 살펴본다. 사람과 CPU의 입력은 같은 대전 엔진으로 들어가므로 줄 삭제·공격·승패 규칙을 공유한다. [CPU 판단 코드](../src/main/java/seoultech/se/tetris/component/CpuOpponent.java) · [대전 엔진](../src/main/java/seoultech/se/tetris/game/BattleMatch.java)
 
 팀이 함께 추가한 기능은 3줄마다 아이템을 받는 `ITEM RUSH`, 플레이어별 홀드, 대전 창 비율 개선, 아케이드 화면과 배경음·효과음이다. [모드별 조작과 규칙](user-guide.md)
 
