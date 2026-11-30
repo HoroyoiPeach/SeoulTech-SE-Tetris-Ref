@@ -64,10 +64,12 @@ public final class GameEngine {
         if (state.phase == GamePhase.GAME_OVER || state.phase == GamePhase.STOPPED
                 || state.phase == GamePhase.NEW) return update(null, null);
 
-        if (!state.highlightedRows.isEmpty()) {
+        if (!state.highlightedRows.isEmpty() || !state.highlightedCells.isEmpty()) {
             long highlightRemaining = CLEAR_HIGHLIGHT_NANOS - state.highlightElapsedNanos;
             if (elapsedNanos >= highlightRemaining) {
                 state.highlightedRows.clear();
+                state.highlightedCells.clear();
+                state.highlightedEffectKind = null;
                 state.highlightElapsedNanos = 0;
             } else {
                 state.highlightElapsedNanos += elapsedNanos;
@@ -95,12 +97,20 @@ public final class GameEngine {
             return endGame();
         }
         state.current = state.next;
+        //
         if (config.mode() == GameMode.ITEM && state.pendingItems > 0) {
             state.next = requireFresh(blocks.nextItemBlock());
             state.pendingItems--;
         } else {
             state.next = requireFresh(blocks.nextBlock(config.difficulty()));
         }
+        //
+        // if (config.mode() == GameMode.ITEM && turnId >= 10) {
+        //     state.next = requireFresh(blocks.nextItemBlock());
+        // } else {
+        //     state.next = requireFresh(blocks.nextBlock(config.difficulty()));
+        // }
+        //
         state.x = 3;
         state.y = 0;
         state.anchorTouched = false;
@@ -119,6 +129,8 @@ public final class GameEngine {
         state.pendingAttacks.clear();
         state.anchorTouched = false;
         state.highlightedRows.clear();
+        state.highlightedCells.clear();
+        state.highlightedEffectKind = null;
         state.gravityElapsedNanos = 0;
         state.highlightElapsedNanos = 0;
         return update(null, null);
@@ -277,6 +289,8 @@ public final class GameEngine {
     private GameUpdate endGame() {
         state.phase = GamePhase.GAME_OVER;
         state.highlightedRows.clear();
+        state.highlightedCells.clear();
+        state.highlightedEffectKind = null;
         state.highlightElapsedNanos = 0;
         state.gravityElapsedNanos = 0;
         state.pendingItems = 0;
@@ -335,7 +349,7 @@ public final class GameEngine {
     private GameUpdate advanceItemEffect(long elapsedNanos) {
         if (elapsedNanos == 0) return update(null, null);
         ItemEffectState effect = state.itemEffect;
-        long remaining = ItemEffectState.FRAME_NANOS - effect.elapsedNanos;
+        long remaining = effect.frameNanos() - effect.elapsedNanos;
         if (elapsedNanos < remaining) {
             effect.elapsedNanos += elapsedNanos;
             return update(null, null);
@@ -373,10 +387,17 @@ public final class GameEngine {
                 if (anchor.getShape(column, row) != 0) state.fixed[state.y + row][state.x + column] = null;
             }
         }
+        state.highlightedCells.clear();
+        state.highlightedEffectKind = null;
         for (int row = state.y + anchor.height(); row < GameState.HEIGHT; row++) {
             for (int column = state.x; column < state.x + anchor.width(); column++) {
                 state.fixed[row][column] = null;
+                state.highlightedCells.set(row * GameState.WIDTH + column);
             }
+        }
+        if (!state.highlightedCells.isEmpty()) {
+            state.highlightedEffectKind = "ANCHOR";
+            state.highlightElapsedNanos = 0;
         }
         state.y = GameState.HEIGHT - anchor.height();
         placeCurrent(turnId);
@@ -387,11 +408,15 @@ public final class GameEngine {
         int lastRow = Math.min(GameState.HEIGHT - 1, state.y + state.current.height() + 1);
         int firstColumn = Math.max(0, state.x - 2);
         int lastColumn = Math.min(GameState.WIDTH - 1, state.x + state.current.width() + 1);
+        state.highlightedCells.clear();
         for (int row = firstRow; row <= lastRow; row++) {
             for (int column = firstColumn; column <= lastColumn; column++) {
                 state.fixed[row][column] = null;
+                state.highlightedCells.set(row * GameState.WIDTH + column);
             }
         }
+        state.highlightedEffectKind = "BOMB";
+        state.highlightElapsedNanos = 0;
         settleColumns();
     }
 
@@ -488,13 +513,13 @@ public final class GameEngine {
 
     private OptionalLong nextWakeup() {
         long wakeup = Long.MAX_VALUE;
-        if (!state.highlightedRows.isEmpty()) {
+        if (!state.highlightedRows.isEmpty() || !state.highlightedCells.isEmpty()) {
             wakeup = Math.min(HIGHLIGHT_REPAINT_NANOS,
                 Math.max(1, CLEAR_HIGHLIGHT_NANOS - state.highlightElapsedNanos));
         }
         if (state.phase == GamePhase.RESOLVING && state.itemEffect != null) {
             wakeup = Math.min(wakeup,
-                Math.max(1, ItemEffectState.FRAME_NANOS - state.itemEffect.elapsedNanos));
+                Math.max(1, state.itemEffect.frameNanos() - state.itemEffect.elapsedNanos));
         }
         if (state.phase == GamePhase.ACTIVE && !state.paused) {
             wakeup = Math.min(wakeup, Math.max(1, dropIntervalNanos() - state.gravityElapsedNanos));
@@ -504,7 +529,15 @@ public final class GameEngine {
 
     private GameSnapshot.Effect snapshotEffect() {
         ItemEffectState effect = state.itemEffect;
-        if (state.phase != GamePhase.RESOLVING || effect == null) return null;
+        if (state.phase != GamePhase.RESOLVING || effect == null) {
+            if (state.highlightedCells.isEmpty() || state.highlightedEffectKind == null) return null;
+            ArrayList<GameSnapshot.OverlayCell> cells = new ArrayList<>(state.highlightedCells.cardinality());
+            for (int bit = state.highlightedCells.nextSetBit(0); bit >= 0;
+                    bit = state.highlightedCells.nextSetBit(bit + 1)) {
+                cells.add(overlay(bit % GameState.WIDTH, bit / GameState.WIDTH, false));
+            }
+            return new GameSnapshot.Effect(state.highlightedEffectKind, 0, cells);
+        }
         ArrayList<GameSnapshot.OverlayCell> cells = new ArrayList<>();
         if (effect.kind == ItemEffectState.Kind.ROW) {
             for (int column = 0; column < GameState.WIDTH; column++) {

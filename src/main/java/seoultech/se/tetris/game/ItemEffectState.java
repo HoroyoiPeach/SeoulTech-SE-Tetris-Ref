@@ -5,6 +5,7 @@ import java.util.BitSet;
 /** Package-owned progress for an animated item effect. */
 final class ItemEffectState {
     static final long FRAME_NANOS = 50_000_000L;
+    static final long COLUMN_CROSS_FRAME_NANOS = 20_000_000L;
 
     final Kind kind;
     final int firstRow;
@@ -25,6 +26,10 @@ final class ItemEffectState {
         this.turnId = turnId;
         this.clearedLinesBeforeLock = clearedLinesBeforeLock;
         this.rowsToRemove = (BitSet) rowsToRemove.clone();
+    }
+
+    long frameNanos() {
+        return kind == Kind.COLUMN || kind == Kind.CROSS ? COLUMN_CROSS_FRAME_NANOS : FRAME_NANOS;
     }
 
     enum Kind {

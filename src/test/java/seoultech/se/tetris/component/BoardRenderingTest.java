@@ -49,6 +49,87 @@ class BoardRenderingTest {
         });
     }
 
+    @Test
+    void columnAndCrossItemEffectsRenderIdenticallyToLineClearHighlights() throws Exception {
+        ExistingFeatureFixture.onEdt(() -> {
+            Board board = new Board();
+            board.setSize(IMAGE_WIDTH, IMAGE_HEIGHT);
+
+            // Reference: normal line-clear highlight on row 10
+            GameSnapshot rowHighlight = new GameSnapshot(10, 20, GameMode.ITEM, Difficulty.NORMAL,
+                GamePhase.ACTIVE, false, emptyBoard(), null, null, null, null, null,
+                0, 0, 1, 1_000_000_000L, List.of(10), null);
+            board.showSnapshot(rowHighlight);
+            BufferedImage highlightRef = render(board);
+
+            // Reference: plain empty board (no highlight)
+            GameSnapshot plain = new GameSnapshot(10, 20, GameMode.ITEM, Difficulty.NORMAL,
+                GamePhase.ACTIVE, false, emptyBoard(), null, null, null, null, null,
+                0, 0, 1, 1_000_000_000L, List.of(), null);
+            board.showSnapshot(plain);
+            BufferedImage plainRef = render(board);
+
+            // 0) RowBlock effect on row 10
+            List<GameSnapshot.OverlayCell> rowCells = new ArrayList<>();
+            for (int x = 0; x < 10; x++) {
+                rowCells.add(new GameSnapshot.OverlayCell(x, 10, x == 5 ? " " : "O", 0xffffffff));
+            }
+            GameSnapshot rowEffect = new GameSnapshot(10, 20, GameMode.ITEM, Difficulty.NORMAL,
+                GamePhase.RESOLVING, false, emptyBoard(), null, null, null, null, null,
+                0, 0, 1, 1_000_000_000L, List.of(), new GameSnapshot.Effect("ROW", 1, rowCells));
+            board.showSnapshot(rowEffect);
+            BufferedImage rowImage = render(board);
+
+            for (int x = 0; x < 10; x++) {
+                assertEquals(0, differentInteriorPixelsInCell(board, rowImage, highlightRef, x, 10),
+                    "ROW effect cell (" + x + ", 10) must match drawHighlights white highlight");
+            }
+            assertEquals(0, differentInteriorPixelsInCell(board, rowImage, plainRef, 0, 0),
+                "cells outside ROW effect must remain unchanged");
+
+            // 1) ColumnBlock effect on column 4
+            List<GameSnapshot.OverlayCell> columnCells = new ArrayList<>();
+            for (int y = 0; y < 20; y++) {
+                columnCells.add(new GameSnapshot.OverlayCell(4, y, y == 10 ? " " : "O", 0xffffffff));
+            }
+            GameSnapshot columnEffect = new GameSnapshot(10, 20, GameMode.ITEM, Difficulty.NORMAL,
+                GamePhase.RESOLVING, false, emptyBoard(), null, null, null, null, null,
+                0, 0, 1, 1_000_000_000L, List.of(), new GameSnapshot.Effect("COLUMN", 1, columnCells));
+            board.showSnapshot(columnEffect);
+            BufferedImage columnImage = render(board);
+
+            assertEquals(0, differentInteriorPixelsInCell(board, columnImage, highlightRef, 4, 10),
+                "COLUMN effect cell must match drawHighlights white highlight");
+            assertEquals(0, differentInteriorPixelsInCell(board, columnImage, plainRef, 0, 10),
+                "cells outside COLUMN effect must remain unchanged");
+
+            // 2) CrossBlock effect on rows 10..11 and columns 4..5
+            List<GameSnapshot.OverlayCell> crossCells = new ArrayList<>();
+            for (int y = 0; y < 20; y++) {
+                for (int x = 0; x < 10; x++) {
+                    if ((y == 10 || y == 11) || (x == 4 || x == 5)) {
+                        crossCells.add(new GameSnapshot.OverlayCell(x, y, "O", 0xffffffff));
+                    }
+                }
+            }
+            GameSnapshot crossEffect = new GameSnapshot(10, 20, GameMode.ITEM, Difficulty.NORMAL,
+                GamePhase.RESOLVING, false, emptyBoard(), null, null, null, null, null,
+                0, 0, 1, 1_000_000_000L, List.of(), new GameSnapshot.Effect("CROSS", 1, crossCells));
+            board.showSnapshot(crossEffect);
+            BufferedImage crossImage = render(board);
+
+            for (int x = 0; x < 10; x++) {
+                assertEquals(0, differentInteriorPixelsInCell(board, crossImage, highlightRef, x, 10),
+                    "CROSS row cell (" + x + ", 10) must match drawHighlights white highlight");
+            }
+            assertEquals(0, differentInteriorPixelsInCell(board, crossImage, columnImage, 4, 3),
+                "CROSS column cell (4, 3) must match COLUMN white highlight");
+            assertEquals(0, differentInteriorPixelsInCell(board, crossImage, plainRef, 0, 0),
+                "cells outside CROSS effect must remain unchanged");
+            return null;
+        });
+    }
+
     private static GameSnapshot crossAtBottom(Integer ghostY) {
         GameSnapshot.Cell purpleP = new GameSnapshot.Cell(1, "P", 0xffb04cff);
         List<List<GameSnapshot.Cell>> pieceCells = List.of(
@@ -76,6 +157,33 @@ class BoardRenderingTest {
             graphics.dispose();
         }
         return image;
+    }
+
+    private static int differentInteriorPixelsInCell(Board board, BufferedImage first,
+            BufferedImage second, int boardX, int boardY) {
+        FontMetrics metrics = board.getFontMetrics(new Font("Monospaced", Font.BOLD, 100));
+        Insets insets = board.getInsets();
+        int lineHeight = (int) (metrics.getHeight() * 0.8);
+        double scaleX = (double) (board.getWidth() - insets.left - insets.right)
+            / metrics.stringWidth(" ".repeat(12));
+        double scaleY = (double) (board.getHeight() - insets.top - insets.bottom)
+            / (lineHeight * 22);
+        int textColumn = boardX + 1;
+        int textRow = boardY + 1;
+        int left = insets.left
+            + (int) Math.ceil(textColumn * metrics.stringWidth(" ") * scaleX) + 1;
+        int right = insets.left
+            + (int) Math.floor((textColumn + 1) * metrics.stringWidth(" ") * scaleX) - 1;
+        int top = insets.top + (int) Math.ceil(textRow * lineHeight * scaleY) + 1;
+        int bottom = insets.top + (int) Math.floor((textRow + 1) * lineHeight * scaleY) - 1;
+        assertTrue(right > left && bottom > top, "cell interior must be non-empty");
+        int different = 0;
+        for (int y = Math.max(0, top); y < Math.min(first.getHeight(), bottom); y++) {
+            for (int x = Math.max(0, left); x < Math.min(first.getWidth(), right); x++) {
+                if (first.getRGB(x, y) != second.getRGB(x, y)) different++;
+            }
+        }
+        return different;
     }
 
     private static int differentPixelsInCell(Board board, BufferedImage first,
