@@ -81,9 +81,19 @@ public final class Nextblockpanel extends JComponent {
                 if (cell == null) continue;
                 int x = left + (column + (GRID_SIZE - cells.get(row).size()) / 2) * tileSize;
                 int y = top + (row + (GRID_SIZE - cells.size()) / 2) * tileSize;
-                drawTile(g, changeColor(new Color(cell.argb(), true)), x, y, tileSize, cell.text());
+                drawTile(g, itemColor(cell), x, y, tileSize, cell.text());
             }
         }
+    }
+
+    private static Color itemColor(GameSnapshot.Cell cell) {
+        Color base = switch (cell.text()) {
+            case "B" -> new Color(0x964B00);
+            case "C" -> new Color(0x38C9D8);
+            case "L" -> new Color(0xFFB84D);
+            default -> new Color(cell.argb(), true);
+        };
+        return changeColor(base);
     }
 
     private static void drawTile(Graphics2D g, Color color, int x, int y, int size, String marker) {
@@ -95,13 +105,11 @@ public final class Nextblockpanel extends JComponent {
         g.setColor(new Color(255, 255, 255, 85));
         g.fillRoundRect(x + size / 5, y + size / 8, size * 3 / 5, Math.max(2, size / 10), size / 12, size / 12);
         if (!marker.isEmpty() && !"O".equals(marker)) {
-            g.setColor(new Color(255, 255, 255, 210));
-            g.setStroke(new java.awt.BasicStroke(Math.max(1.2f, size / 16f), java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
-            int cx = x + size / 2, cy = y + size / 2;
-            if ("B".equals(marker)) { g.drawOval(cx - size / 5, cy - size / 5, size * 2 / 5, size * 2 / 5); g.drawLine(cx + size / 6, cy - size / 4, cx + size / 3, cy - size / 3); }
-            else if ("C".equals(marker)) { g.drawOval(cx - size / 5, cy - size / 5, size * 2 / 5, size * 2 / 5); g.drawLine(cx, cy - size / 3, cx, cy + size / 3); }
-            else if ("L".equals(marker)) { g.drawLine(cx - size / 4, cy - size / 4, cx - size / 4, cy + size / 4); g.drawLine(cx - size / 4, cy + size / 4, cx + size / 4, cy + size / 4); }
-            else if ("P".equals(marker)) { g.drawLine(cx - size / 4, cy, cx + size / 4, cy); g.drawLine(cx, cy - size / 4, cx, cy + size / 4); }
+            g.setColor(new Color(255, 255, 255, 225));
+            g.setFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.BOLD, Math.max(10, size / 2)));
+            java.awt.FontMetrics metrics = g.getFontMetrics();
+            g.drawString(marker, x + (size - metrics.stringWidth(marker)) / 2,
+                y + (size - metrics.getHeight()) / 2 + metrics.getAscent());
         }
     }
 }

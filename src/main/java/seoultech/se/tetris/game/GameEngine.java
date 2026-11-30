@@ -220,13 +220,16 @@ public final class GameEngine {
         if (state.current instanceof RowBlock row) {
             BitSet rows = completedRows();
             int itemRow = state.y + row.getItemY();
+            int itemColumn = state.x + row.getItemX();
             rows.set(itemRow);
-            return startItemEffect(new ItemEffectState(ItemEffectState.Kind.ROW, itemRow, -1,
-                GameState.WIDTH / 2, turnId, clearedBefore, rows));
+            return startItemEffect(new ItemEffectState(ItemEffectState.Kind.ROW, itemRow,
+                itemColumn, GameState.WIDTH / 2, turnId, clearedBefore, rows));
         }
         if (state.current instanceof ColumnBlock column) {
-            return startItemEffect(new ItemEffectState(ItemEffectState.Kind.COLUMN, -1,
-                state.x + column.getItemX(), GameState.HEIGHT / 2, turnId, clearedBefore,
+            int itemRow = state.y + column.getItemY();
+            int itemColumn = state.x + column.getItemX();
+            return startItemEffect(new ItemEffectState(ItemEffectState.Kind.COLUMN, itemRow,
+                itemColumn, GameState.HEIGHT / 2, turnId, clearedBefore,
                 new BitSet(GameState.HEIGHT)));
         }
         if (state.current instanceof CrossBlock) {
@@ -546,15 +549,17 @@ public final class GameEngine {
         if (state.phase != GamePhase.RESOLVING || effect == null) return null;
         ArrayList<GameSnapshot.OverlayCell> cells = new ArrayList<>();
         if (effect.kind == ItemEffectState.Kind.ROW) {
+            int maxDistance = Math.max(effect.firstColumn, GameState.WIDTH - 1 - effect.firstColumn);
+            int radius = scaledRadius(maxDistance, effect.frame, effect.frames);
             for (int column = 0; column < GameState.WIDTH; column++) {
-                boolean cleared = column >= GameState.WIDTH / 2 - effect.frame
-                    && column < GameState.WIDTH / 2 + effect.frame;
+                boolean cleared = Math.abs(column - effect.firstColumn) <= radius;
                 cells.add(overlay(column, effect.firstRow, cleared));
             }
         } else if (effect.kind == ItemEffectState.Kind.COLUMN) {
+            int maxDistance = Math.max(effect.firstRow, GameState.HEIGHT - 1 - effect.firstRow);
+            int radius = scaledRadius(maxDistance, effect.frame, effect.frames);
             for (int row = 0; row < GameState.HEIGHT; row++) {
-                boolean cleared = row >= GameState.HEIGHT / 2 - effect.frame
-                    && row < GameState.HEIGHT / 2 + effect.frame;
+                boolean cleared = Math.abs(row - effect.firstRow) <= radius;
                 cells.add(overlay(effect.firstColumn, row, cleared));
             }
         } else {
@@ -563,18 +568,28 @@ public final class GameEngine {
                     boolean inRows = row >= effect.firstRow && row < effect.firstRow + 2;
                     boolean inColumns = column >= effect.firstColumn && column < effect.firstColumn + 2;
                     if (!inRows && !inColumns) continue;
-                    int horizontalFrame = Math.min(effect.frame, GameState.WIDTH / 2);
+                    int horizontalDistance = Math.max(effect.firstColumn,
+                        GameState.WIDTH - 2 - effect.firstColumn);
+                    int verticalDistance = Math.max(effect.firstRow,
+                        GameState.HEIGHT - 2 - effect.firstRow);
+                    int horizontalRadius = scaledRadius(horizontalDistance, effect.frame, effect.frames);
+                    int verticalRadius = scaledRadius(verticalDistance, effect.frame, effect.frames);
                     boolean horizontallyCleared = inRows
-                        && column >= GameState.WIDTH / 2 - horizontalFrame
-                        && column < GameState.WIDTH / 2 + horizontalFrame;
+                        && column >= effect.firstColumn - horizontalRadius
+                        && column <= effect.firstColumn + 1 + horizontalRadius;
                     boolean verticallyCleared = inColumns
-                        && row >= GameState.HEIGHT / 2 - effect.frame
-                        && row < GameState.HEIGHT / 2 + effect.frame;
+                        && row >= effect.firstRow - verticalRadius
+                        && row <= effect.firstRow + 1 + verticalRadius;
                     cells.add(overlay(column, row, horizontallyCleared || verticallyCleared));
                 }
             }
         }
         return new GameSnapshot.Effect(effect.kind.name(), effect.frame, cells);
+    }
+
+    private static int scaledRadius(int maximumDistance, int frame, int frames) {
+        if (frame <= 0 || maximumDistance <= 0) return 0;
+        return (maximumDistance * frame + frames - 1) / frames;
     }
 
     private static GameSnapshot.OverlayCell overlay(int x, int y, boolean cleared) {
