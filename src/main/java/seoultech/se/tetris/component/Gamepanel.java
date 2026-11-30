@@ -25,12 +25,15 @@ import seoultech.se.tetris.game.GameSnapshot;
 import seoultech.se.tetris.game.GeneratorBlockSource;
 import seoultech.se.tetris.game.MatchClock;
 import seoultech.se.tetris.score.ScoreStore;
+import seoultech.se.tetris.audio.GameAudio;
 
 public class Gamepanel extends JPanel{
     private Board board;
     private final Difficulty difficulty;
     private final GameMode gameMode;
     private Nextblockpanel nextblockpanel;
+    private Nextblockpanel heldblockpanel;
+    private JLabel holdLabel;
     private JTextPane scorepanel;
     private StyledDocument docScore;
     private SimpleAttributeSet styleSetScore1;
@@ -47,6 +50,7 @@ public class Gamepanel extends JPanel{
     private KeyListener playerKeyListener;
     private final transient GameController controller;
     private JLabel timeLabel;
+    private final JLabel progressLabel = new JLabel();
     private boolean resultFinalized;
 
     public Gamepanel(Maincontainer maincontainer) {
@@ -77,7 +81,7 @@ public class Gamepanel extends JPanel{
     Gamepanel(Maincontainer maincontainer, GameMode gameMode, GameEngine engine,
             LongSupplier clock, BattleEventSink battleEvents, Duration timeLimit) {
         setLayout(null);
-        setBackground(changeColor(Color.LIGHT_GRAY));
+        setBackground(ArcadeTheme.background());
         this.maincontainer = maincontainer;
         GameSnapshot initial = java.util.Objects.requireNonNull(engine, "engine").snapshot();
         if (initial.mode() != java.util.Objects.requireNonNull(gameMode, "gameMode")) {
@@ -91,44 +95,59 @@ public class Gamepanel extends JPanel{
         board.setBounds(10, 10, WIDTH*330/500, HEIGHT*580/600);
         add(board);
 
+        int railX = WIDTH * 330 / 500 + 20;
+        int railWidth = WIDTH - railX - 10;
+        int previewSize = Math.min(railWidth, Math.max(84, HEIGHT * 105 / 600));
+        int previewTop = 64;
+        JLabel modeLabel = sidebarLabel(gameMode.displayName().toUpperCase(java.util.Locale.ROOT),
+                20, ArcadeTheme.text());
+        modeLabel.setBounds(railX, 11, railWidth, 26);
+        add(modeLabel);
+        JLabel nextLabel = sidebarLabel("NEXT", 12, ArcadeTheme.accent());
+        nextLabel.setBounds(railX, 41, railWidth, 20);
+        add(nextLabel);
         nextblockpanel = new Nextblockpanel();
-        nextblockpanel.setBounds(WIDTH*330/500+20, 10, WIDTH*140/500, HEIGHT*140/600);
+        nextblockpanel.setName("nextPreview");
+        nextblockpanel.setBounds(railX, previewTop, previewSize, previewSize);
         add(nextblockpanel);
 
+        int holdLabelTop = previewTop + previewSize + 7;
+        holdLabel = sidebarLabel(holdText(true), 12, ArcadeTheme.accent());
+        holdLabel.setBounds(railX, holdLabelTop, railWidth, 20);
+        add(holdLabel);
+        heldblockpanel = new Nextblockpanel();
+        heldblockpanel.setName("holdPreview");
+        heldblockpanel.setBounds(railX, holdLabelTop + 23, previewSize, previewSize);
+        add(heldblockpanel);
+
+        int scoreTop = holdLabelTop + 23 + previewSize + 14;
         scorepanel = new JTextPane();
         scorepanel.setEditable(false);
         scorepanel.setFocusable(false);
-        scorepanel.setBounds(WIDTH*330/500+20, HEIGHT*140/600+20, WIDTH*140/500, HEIGHT*50/600);
-		scorepanel.setBorder(BorderFactory.createLineBorder(changeColor(Color.GRAY), 1));
-        scorepanel.setOpaque(false);
-        scorepanel.setText("Scores\n" + this.score);
-        docScore = scorepanel.getStyledDocument();
+        scorepanel.setBounds(railX, scoreTop, railWidth, 68);
+        scorepanel.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+        scorepanel.setBackground(ArcadeTheme.surface());
         styleSetScore1 = new SimpleAttributeSet();
+        StyleConstants.setFontSize(styleSetScore1, 13);
+        StyleConstants.setFontFamily(styleSetScore1, Font.MONOSPACED);
+        StyleConstants.setForeground(styleSetScore1, ArcadeTheme.muted());
         styleSetScore2 = new SimpleAttributeSet();
-		StyleConstants.setFontSize(styleSetScore1, 18);
-		StyleConstants.setFontFamily(styleSetScore1, "Courier");
-		StyleConstants.setForeground(styleSetScore1, changeColor(Color.GRAY));
-		StyleConstants.setAlignment(styleSetScore1, StyleConstants.ALIGN_CENTER);
-		docScore.setParagraphAttributes(0, 1, styleSetScore1, false);
-        StyleConstants.setFontSize(styleSetScore2, 18);
-		StyleConstants.setFontFamily(styleSetScore2, "Courier");
-		StyleConstants.setForeground(styleSetScore2, changeColor(Color.RED));
-		StyleConstants.setAlignment(styleSetScore2, StyleConstants.ALIGN_RIGHT);
-        docScore.setParagraphAttributes(7, 1, styleSetScore2, false);
+        StyleConstants.setFontSize(styleSetScore2, 23);
+        StyleConstants.setBold(styleSetScore2, true);
+        StyleConstants.setFontFamily(styleSetScore2, Font.MONOSPACED);
+        StyleConstants.setForeground(styleSetScore2, ArcadeTheme.gold());
+        drawScore(0);
         add(scorepanel);
 
+        progressLabel.setFont(new Font(Font.MONOSPACED, Font.BOLD, 12));
+        progressLabel.setForeground(ArcadeTheme.text());
+        progressLabel.setBounds(railX, scoreTop + 74, railWidth, 25);
+        add(progressLabel);
         MatchClock matchClock = null;
         if (gameMode == GameMode.TIME_LIMIT) {
             matchClock = new MatchClock(Objects.requireNonNull(timeLimit, "timeLimit"), clock);
-            JLabel temporaryLabel = new JLabel("TEMPORARY MODE", SwingConstants.CENTER);
-            temporaryLabel.setFont(new Font("Courier", Font.BOLD, 12));
-            temporaryLabel.setForeground(changeColor(Color.GRAY));
-            temporaryLabel.setBounds(WIDTH*330/500+20, HEIGHT*165/600+20, WIDTH*140/500, 24);
-            add(temporaryLabel);
-            timeLabel = new JLabel("Time 00:00", SwingConstants.CENTER);
-            timeLabel.setFont(new Font("Courier", Font.BOLD, 16));
-            timeLabel.setForeground(changeColor(Color.RED));
-            timeLabel.setBounds(WIDTH*330/500+20, HEIGHT*190/600+20, WIDTH*140/500, 30);
+            timeLabel = sidebarLabel("Time 00:00", 14, ArcadeTheme.gold());
+            timeLabel.setBounds(railX, scoreTop + 103, railWidth, 24);
             add(timeLabel);
         }
 
@@ -137,7 +156,7 @@ public class Gamepanel extends JPanel{
         JButton menuButton = new JButton("MENU");
         MenuButtons.styleActionButton(menuButton);
         menuButton.setOpaque(true);
-        menuButton.setBounds(WIDTH*330/500+20, HEIGHT*200/600+30, WIDTH*140/500, 35);
+        menuButton.setBounds(railX, HEIGHT - 49, railWidth, 38);
         menuButton.addActionListener(event -> controller.exitToMenu());
         add(menuButton);
 
@@ -148,9 +167,20 @@ public class Gamepanel extends JPanel{
         setFocusTraversalKeysEnabled(false);
     }
     
+    private static JLabel sidebarLabel(String text, int size, Color color) {
+        JLabel label = new JLabel(text);
+        label.setFont(new Font(Font.MONOSPACED, Font.BOLD, size));
+        label.setForeground(color);
+        return label;
+    }
+
     Difficulty getDifficulty() { return difficulty; }
     GameMode getGameMode() { return gameMode; }
     GameController controller() { return controller; }
+    GameAudio audio() {
+        GameAudio configured = maincontainer.audio();
+        return configured == null ? GameAudio.shared() : configured;
+    }
 
     void startGame() { controller.start(); }
 
@@ -160,17 +190,30 @@ public class Gamepanel extends JPanel{
 		nextblockpanel.drawNextBoard(next);
 	}
 
+    private void drawHeldBoard(GameSnapshot.Piece held, boolean available) {
+        heldblockpanel.drawPiece(held);
+        holdLabel.setText(holdText(available));
+        holdLabel.setForeground(available ? ArcadeTheme.accent() : ArcadeTheme.muted());
+    }
+
+    private static String holdText(boolean available) {
+        String key = KeyEvent.getKeyText(Maincontainer.HOLD).toUpperCase(java.util.Locale.ROOT);
+        return available ? "HOLD · " + key : "HOLD · USED";
+    }
+
     protected void drawScore(int score) {
         this.score = score;
-        this.scorepanel.setText("Scores\n" + this.score);
+        this.scorepanel.setText("SCORE\n" + this.score);
         docScore = scorepanel.getStyledDocument();
-		docScore.setParagraphAttributes(0, 1, styleSetScore1, false);
-        docScore.setParagraphAttributes(7, 1, styleSetScore2, false);
+		docScore.setCharacterAttributes(0, 5, styleSetScore1, false);
+        docScore.setCharacterAttributes(6, docScore.getLength() - 6, styleSetScore2, false);
     }
 
     void showSnapshot(GameSnapshot snapshot) {
+        progressLabel.setText("LV " + snapshot.level() + "  ·  LINES " + snapshot.clearedLines());
         drawScore(snapshot.score());
         drawNextBoard(snapshot.next());
+        drawHeldBoard(snapshot.held(), snapshot.holdAvailable());
         if (snapshot.paused() && pausepanel == null) gamePause();
         if (!snapshot.paused() && pausepanel != null) gameRestart();
     }
@@ -213,7 +256,7 @@ public class Gamepanel extends JPanel{
 
             JLabel gotext = new JLabel(title, SwingConstants.CENTER);
             gotext.setFont(new Font("Courier", Font.BOLD, 30));
-            gotext.setForeground(changeColor(Color.WHITE));
+            gotext.setForeground(ArcadeTheme.gold());
 
             JLabel sctext = new JLabel("Your score is " + score, SwingConstants.CENTER);
             sctext.setFont(new Font("Courier", Font.BOLD, 16));
@@ -258,7 +301,7 @@ public class Gamepanel extends JPanel{
 		    protected void paintComponent(Graphics g) {
 			    super.paintComponent(g);
 			    Graphics2D g2d = (Graphics2D) g.create();
-			    g2d.setColor(changeColor(new Color(255, 255, 255, 80)));
+			    g2d.setColor(new Color(6, 12, 30, 205));
 			    g2d.fillRect(0, 0, board.getWidth(), board.getHeight());
                 g2d.dispose();
 		    }
@@ -271,7 +314,7 @@ public class Gamepanel extends JPanel{
 
             JLabel pause = new JLabel("- PAUSED -", SwingConstants.CENTER);
             pause.setFont(new Font("Courier", Font.BOLD, 20));
-            pause.setForeground(changeColor(Color.WHITE));
+            pause.setForeground(ArcadeTheme.accent());
 
             JLabel explane = new JLabel("press pause to resume", SwingConstants.CENTER);
             explane.setFont(new Font("Courier", Font.BOLD, 13));

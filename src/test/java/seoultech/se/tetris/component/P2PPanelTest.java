@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.net.ServerSocket;
@@ -13,6 +14,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import javax.swing.Action;
@@ -28,10 +30,115 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import seoultech.se.tetris.Difficulty;
+import seoultech.se.tetris.GameMode;
 import seoultech.se.tetris.storage.LastPeerAddress;
 
 class P2PPanelTest {
     @TempDir Path data;
+
+    @Test
+    void connectedMenuSelectsItemRushAndExplainsItsThreeLineRule() throws Exception {
+        AtomicReference<GameMode> selected = new AtomicReference<>();
+        P2PConnectedMenu menu = edt(() -> new P2PConnectedMenu(
+            selected::set, () -> {}, () -> {}, () -> {}, () -> {}));
+        edt(() -> {
+            menu.render(true, GameMode.CLASSIC, false);
+            menu.dispatchKey(KeyEvent.VK_DOWN);
+            menu.dispatchKey(KeyEvent.VK_DOWN);
+            JLabel hint = find(menu, JLabel.class, label -> "p2pModeHint".equals(label.getName()));
+            assertNotNull(hint);
+            assertEquals("ITEM RUSH · 3 LINES PER ITEM", hint.getText());
+            menu.dispatchKey(KeyEvent.VK_ENTER);
+            return null;
+        });
+        assertEquals(GameMode.ITEM_RUSH, selected.get());
+    }
+
+    @Test
+    void p2pMenuButtonAreasHaveStableDimensions() throws Exception {
+        P2PConnectedMenu menu = edt(() -> new P2PConnectedMenu(
+            mode -> {}, () -> {}, () -> {}, () -> {}, () -> {}));
+        edt(() -> {
+            JPanel choices = find(menu, JPanel.class,
+                panel -> "p2pConnectedMenuChoices".equals(panel.getName()));
+            assertNotNull(choices);
+            assertEquals(new Dimension(250, 350), choices.getPreferredSize());
+            for (Component child : choices.getComponents()) {
+                assertEquals(new Dimension(230, 42), child.getPreferredSize());
+            }
+            menu.render(true, GameMode.TIME_LIMIT, true);
+            assertEquals(new Dimension(250, 350), choices.getPreferredSize());
+            return null;
+        });
+
+        P2PPanel panel = edt(() -> new P2PPanel(Difficulty.NORMAL, 180, 9_876, () -> {}, Runnable::run));
+        try {
+            edt(() -> {
+                JPanel setup = findAny(panel, JPanel.class,
+                    candidate -> "p2pSetupChoices".equals(candidate.getName()));
+                JPanel readiness = findAny(panel, JPanel.class,
+                    candidate -> "p2pReadinessChoices".equals(candidate.getName()));
+                assertEquals(new Dimension(260, 230), setup.getPreferredSize());
+                assertEquals(new Dimension(300, 270), readiness.getPreferredSize());
+                return null;
+            });
+        } finally {
+            edt(() -> { panel.shutdown(); return null; });
+        }
+    }
+
+    @Test
+    void setupEscapeAndMainMenuWorkWhileTheAddressFieldOwnsInput() throws Exception {
+        AtomicInteger exits = new AtomicInteger();
+        P2PPanel panel = edt(() -> new P2PPanel(
+            Difficulty.NORMAL, 180, 9_876, exits::incrementAndGet, Runnable::run));
+        try {
+            edt(() -> {
+                JTextField peerAddress = address(panel);
+                assertNotNull(peerAddress);
+                peerAddress.setText("192.168.0.14");
+                focusedKey(peerAddress, KeyEvent.VK_ESCAPE);
+                return null;
+            });
+            assertEquals(1, exits.get(), "Escape in the IP field must return to the main menu");
+        } finally {
+            edt(() -> { panel.shutdown(); return null; });
+        }
+
+        AtomicInteger mouseExits = new AtomicInteger();
+        P2PPanel mousePanel = edt(() -> new P2PPanel(
+            Difficulty.NORMAL, 180, 9_876, mouseExits::incrementAndGet, Runnable::run));
+        try {
+            edt(() -> {
+                JButton mainMenu = findAny(mousePanel, JButton.class,
+                    button -> "p2pMainMenuButton".equals(button.getName()));
+                assertNotNull(mainMenu);
+                mainMenu.doClick(0);
+                return null;
+            });
+            assertEquals(1, mouseExits.get(), "the setup screen must provide a mouse exit");
+        } finally {
+            edt(() -> { mousePanel.shutdown(); return null; });
+        }
+    }
+
+    @Test @Timeout(10)
+    void escapeWhileWaitingCancelsTheAttemptAndReturnsToSetup() throws Exception {
+        AtomicInteger exits = new AtomicInteger();
+        int port;
+        try (ServerSocket available = new ServerSocket(0)) { port = available.getLocalPort(); }
+        P2PPanel panel = edt(() -> new P2PPanel(
+            Difficulty.NORMAL, 180, port, exits::incrementAndGet, Runnable::run));
+        try {
+            edt(() -> { click(panel, "HOST GAME"); return null; });
+            await(() -> button(panel, "CANCEL") != null);
+            edt(() -> { ancestorKey(panel, KeyEvent.VK_ESCAPE); return null; });
+            await(() -> button(panel, "HOST GAME") != null);
+            assertEquals(0, exits.get(), "Escape while waiting must cancel before leaving P2P");
+        } finally {
+            edt(() -> { panel.shutdown(); return null; });
+        }
+    }
 
     @Test @Timeout(30)
     void twoScreensConnectPlayRematchAndRecoverWithTheLastSuccessfulIp() throws Exception {
@@ -77,7 +184,7 @@ class P2PPanelTest {
                 assertConnectedMenuChoices(client);
                 assertNull(button(host, "START"));
                 assertNull(button(client, "START"));
-                menuKey(host, KeyEvent.VK_DOWN, 3);
+                menuKey(host, KeyEvent.VK_DOWN, 4);
                 menuKey(host, KeyEvent.VK_ENTER, 1);
                 return null;
             });
@@ -92,7 +199,7 @@ class P2PPanelTest {
             });
             assertEquals("SCORE", clientPage.get());
             edt(() -> {
-                menuKey(host, KeyEvent.VK_UP, 3);
+                menuKey(host, KeyEvent.VK_UP, 4);
                 menuKey(host, KeyEvent.VK_ENTER, 1);
                 JButton start = button(host, "START");
                 assertNotNull(start);
@@ -134,23 +241,28 @@ class P2PPanelTest {
                 for (int i = 0; i < 32; i++) boundKey(client, Maincontainer.HARD_DROP);
                 return null;
             });
-            await(() -> "YOU WIN".equals(text(host, "matchOutcome"))
-                && "YOU LOSE".equals(text(client, "matchOutcome")));
+            await(() -> "WIN".equals(text(host, "ownResult"))
+                && "LOSE".equals(text(host, "opponentResult"))
+                && "LOSE".equals(text(client, "ownResult"))
+                && "WIN".equals(text(client, "opponentResult")));
             edt(() -> {
                 assertNull(button(host, "START"));
                 assertNull(button(client, "START"));
                 assertNotNull(button(host, "DISCONNECT"));
+                assertNotNull(board(host, "ownBoard"));
+                assertNotNull(board(host, "opponentBoard"));
+                assertFalse(text(host, "matchResultScore").isBlank());
                 focusedKey(button(host, "CONTINUE"), KeyEvent.VK_ENTER);
                 return null;
             });
             await(() -> text(client, "matchResultReadiness").equals("Opponent is ready"));
-            assertEquals("YOU WIN", edt(() -> text(host, "matchOutcome")));
-            assertEquals("YOU LOSE", edt(() -> text(client, "matchOutcome")));
+            assertEquals("WIN", edt(() -> text(host, "ownResult")));
+            assertEquals("LOSE", edt(() -> text(client, "ownResult")));
             edt(() -> { focusedKey(button(client, "CONTINUE"), KeyEvent.VK_ENTER); return null; });
             await(() -> connectedMenu(host) != null && connectedMenu(client) != null);
             assertNull(edt(() -> button(host, "START")));
             edt(() -> {
-                menuKey(host, KeyEvent.VK_DOWN, 5);
+                menuKey(host, KeyEvent.VK_DOWN, 6);
                 menuKey(host, KeyEvent.VK_ENTER, 1);
                 return null;
             });
@@ -225,6 +337,15 @@ class P2PPanelTest {
         action.actionPerformed(new ActionEvent(target, ActionEvent.ACTION_PERFORMED, actionKey.toString()));
     }
 
+    private static void ancestorKey(JComponent target, int code) {
+        KeyStroke stroke = KeyStroke.getKeyStroke(code, 0);
+        Object actionKey = target.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).get(stroke);
+        assertNotNull(actionKey);
+        Action action = target.getActionMap().get(actionKey);
+        assertNotNull(action);
+        action.actionPerformed(new ActionEvent(target, ActionEvent.ACTION_PERFORMED, actionKey.toString()));
+    }
+
     private static void menuKey(P2PPanel panel, int code, int count) {
         P2PConnectedMenu menu = connectedMenu(panel);
         assertNotNull(menu);
@@ -234,6 +355,7 @@ class P2PPanelTest {
     private static void assertConnectedMenuChoices(P2PPanel panel) {
         assertNotNull(textLabel(panel, "CLASSIC"));
         assertNotNull(textLabel(panel, "ITEM"));
+        assertNotNull(textLabel(panel, "ITEM RUSH"));
         assertNotNull(textLabel(panel, "TIME LIMIT"));
         assertNotNull(textLabel(panel, "MENU"));
         assertNotNull(textLabel(panel, "SCORE"));
@@ -281,6 +403,16 @@ class P2PPanelTest {
         if (root instanceof Container container) {
             for (Component child : container.getComponents()) {
                 T result = find(child, type, match);
+                if (result != null) return result;
+            }
+        }
+        return null;
+    }
+    private static <T extends Component> T findAny(Component root, Class<T> type, Predicate<T> match) {
+        if (type.isInstance(root) && match.test(type.cast(root))) return type.cast(root);
+        if (root instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                T result = findAny(child, type, match);
                 if (result != null) return result;
             }
         }

@@ -34,6 +34,7 @@ public class Settingpanel extends JPanel{
     private OptionButton colorBlindOption;
     private OptionButton difficultyOption;
     private OptionButton timeLimitOption;
+    private OptionButton soundOption;
     private OptionButton resetSettingOption;
     private PlayerKeyListener playerKeyListener;
     private int HEIGHT;
@@ -48,15 +49,21 @@ public class Settingpanel extends JPanel{
         this.maincontainer = maincontainer;
         this.onSaveAndExit = onSaveAndExit;
         setLayout(null);
-        setBackground(changeColor(Color.LIGHT_GRAY));
+        setBackground(ArcadeTheme.background());
 
         HEIGHT = maincontainer.getConfiguredHeight();
         WIDTH = maincontainer.getConfiguredWidth();
 
+        JLabel title = new JLabel("SETTINGS");
+        title.setFont(new Font(Font.MONOSPACED, Font.BOLD, 30));
+        title.setForeground(ArcadeTheme.text());
+        title.setBounds(22, 12, WIDTH - 44, 42);
+        add(title);
+
         settingPanel = new JPanel();
         settingPanel.setLayout(new GridBagLayout());
-        settingPanel.setBounds(10, 10, WIDTH-20, 3*(HEIGHT-20)/4);
-        settingPanel.setBorder(BorderFactory.createLineBorder(changeColor(Color.GRAY), 1));
+        settingPanel.setBounds(18, 60, WIDTH - 36, HEIGHT - 148);
+        settingPanel.setBorder(BorderFactory.createLineBorder(ArcadeTheme.line(), 1));
         settingPanel.setOpaque(false);
 
             // 테트리스 게임 화면의 크기를 조절 - 최소 3가지 이상 미리 정의된 크기.
@@ -114,6 +121,15 @@ public class Settingpanel extends JPanel{
                 }
             };
             menu.add(settingPanel, timeLimitOption);
+            soundOption = new OptionButton("Sound: ", maincontainer.setting.getSound()) {
+                @Override
+                protected void isPressed() {
+                    String sound = maincontainer.setting.nextSound();
+                    option.setText(sound);
+                    maincontainer.audio().setEnabled("On".equals(sound));
+                }
+            };
+            menu.add(settingPanel, soundOption);
             // 모든 설정을 기본값으로 되돌린다.
             resetSettingOption = new OptionButton("Reset setting", null) {
                 @Override 
@@ -123,6 +139,8 @@ public class Settingpanel extends JPanel{
                     colorBlindOption.option.setText(maincontainer.setting.getColorPalette());
                     difficultyOption.option.setText(maincontainer.setting.getDifficulty());
                     timeLimitOption.option.setText(maincontainer.setting.getTimeLimitSeconds());
+                    soundOption.option.setText(maincontainer.setting.getSound());
+                    maincontainer.audio().setEnabled("On".equals(maincontainer.setting.getSound()));
                     Settingpanel.this.revalidate();
                     Settingpanel.this.repaint();
                 }
@@ -185,7 +203,7 @@ public class Settingpanel extends JPanel{
     }
 
     private void selectEnter() {
-        menu.selected().isPressed();
+        menu.selected().activate();
     }
 
     private class ChangeKeyPanel extends JPanel {
@@ -203,11 +221,12 @@ public class Settingpanel extends JPanel{
          
         public ChangeKeyPanel() {
             setLayout(null);
-            setBackground(changeColor(Color.LIGHT_GRAY));
-            setBorder(BorderFactory.createLineBorder(changeColor(Color.GRAY), 1));
+            setBackground(ArcadeTheme.background());
+            setBorder(BorderFactory.createLineBorder(ArcadeTheme.line(), 1));
             JPanel keyList = new JPanel();
             add(keyList);
             keyList.setBounds(10, 10, settingPanel.getWidth(), settingPanel.getHeight());
+            keyList.setBackground(ArcadeTheme.background());
             keyList.setLayout(new GridBagLayout());
             currentKey = maincontainer.setting.getKeyCodes();
 
@@ -258,6 +277,11 @@ public class Settingpanel extends JPanel{
                 }
             };
             keyMenu.add(keyList, hardDropOption);
+            keyMenu.add(keyList, new OptionButton("Hold: ", KeyEvent.getKeyText(currentKey[6])) {
+                @Override protected void isPressed() {
+                    changeKey(keyMenu.selectedIndex());
+                }
+            });
 
             exitOption = new OptionButton("Save and Exit", null) {
                 @Override 
@@ -316,7 +340,7 @@ public class Settingpanel extends JPanel{
         }
 
         private void selectEnter() {
-            keyMenu.selected().isPressed();
+            keyMenu.selected().activate();
         }
 
         private void changeKey(int idx) {
@@ -327,10 +351,10 @@ public class Settingpanel extends JPanel{
             int w = settingPanel.getWidth();
             int h = settingPanel.getHeight();
             display.setBounds(10+w/4-25, 10+h/4, w/2+50, h/2);
-            display.setBackground(changeColor(Color.LIGHT_GRAY));
+            display.setBackground(ArcadeTheme.background());
             JLabel text = new JLabel("Press Key to Change", SwingConstants.CENTER);
             text.setFont(new Font("Courier", Font.BOLD, 16));
-            text.setForeground(changeColor(Color.BLACK));
+            text.setForeground(ArcadeTheme.text());
             display.add(text);
             setComponentZOrder(display, 0);
             revalidate();
@@ -376,17 +400,17 @@ public class Settingpanel extends JPanel{
 
         public OptionButton(String optionName, String optionContent) {
             setLayout(new GridLayout(1, 0));
-            setBackground(changeColor(Color.GRAY));
+            setBackground(ArcadeTheme.surface());
             setOpaque(false);
 
             text = new JLabel(optionName, SwingConstants.CENTER);
             text.setFont(new Font("Courier", Font.BOLD, 16));
-            text.setForeground(changeColor(Color.BLACK));
+            text.setForeground(ArcadeTheme.text());
             add(text);
             if (optionContent != null) {
                 option = new JLabel(optionContent, SwingConstants.CENTER);
                 option.setFont(new Font("Courier", Font.BOLD, 16));
-                option.setForeground(changeColor(Color.BLACK));
+                option.setForeground(ArcadeTheme.gold());
                 add(option);
             }
 
@@ -394,6 +418,24 @@ public class Settingpanel extends JPanel{
             int panelWidth = (optionContent != null) ? (labelSize.width * 2 + 20) : (labelSize.width + 20);
             int panelHeight = labelSize.height + 20;
             setPreferredSize(new Dimension(panelWidth, panelHeight));
+            java.awt.event.MouseAdapter mouse = new java.awt.event.MouseAdapter() {
+                @Override public void mouseClicked(java.awt.event.MouseEvent event) {
+                    if (!SwingUtilities.isLeftMouseButton(event)) return;
+                    ChangeKeyPanel keys = (ChangeKeyPanel) SwingUtilities.getAncestorOfClass(
+                        ChangeKeyPanel.class, OptionButton.this);
+                    if (keys == null) menu.selectItem(OptionButton.this);
+                    else keys.keyMenu.selectItem(OptionButton.this);
+                    activate();
+                }
+            };
+            addMouseListener(mouse);
+            text.addMouseListener(mouse);
+            if (option != null) option.addMouseListener(mouse);
+        }
+
+        private void activate() {
+            MenuButtons.playConfirm();
+            isPressed();
         }
 
         protected void isPressed() {}

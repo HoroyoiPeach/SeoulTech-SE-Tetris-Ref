@@ -16,6 +16,8 @@ import java.util.List;
 import seoultech.se.tetris.Difficulty;
 import seoultech.se.tetris.GameMode;
 import seoultech.se.tetris.network.P2PBattleSession;
+import seoultech.se.tetris.audio.GameAudio;
+import seoultech.se.tetris.audio.GameAudio.Effect;
 
 // 창을 구성하는 클래스입니다.
 public class Maincontainer extends JFrame{
@@ -28,6 +30,7 @@ public class Maincontainer extends JFrame{
     protected static int RIGHT = 39;
     protected static int PAUSE = 80;
     protected static int HARD_DROP = 32;
+    protected static int HOLD = KeyEvent.VK_C;
     protected static String colorPalette = "Normal"; // Normal, Protanopia, Deuteranopia, Tritanopia 중 선택한 색상 모드
     private Difficulty difficulty = Difficulty.NORMAL;
     private int timeLimitSeconds = 180;
@@ -159,7 +162,19 @@ public class Maincontainer extends JFrame{
     }
 
     private void handleP2PPhase(P2PBattleSession.Phase phase) {
-        sizeWindowForGame(phase == P2PBattleSession.Phase.PLAYING);
+        if (phase == P2PBattleSession.Phase.PLAYING) {
+            audio().startEffects();
+            audio().play(Effect.START);
+        } else if (phase == P2PBattleSession.Phase.RESULT) {
+            audio().finishEffects();
+        } else if (phase == P2PBattleSession.Phase.SETUP) {
+            audio().stopEffects();
+        }
+        if (phase == P2PBattleSession.Phase.PLAYING) {
+            sizeWindowForGame(true);
+        } else if (phase != P2PBattleSession.Phase.RESULT) {
+            sizeWindowForGame(false);
+        }
         if (phase != P2PBattleSession.Phase.SETUP || !p2pSubpageVisible) return;
         p2pSubpageVisible = false;
         if (settingPanel != null) mainPanel.remove(settingPanel);
@@ -173,13 +188,34 @@ public class Maincontainer extends JFrame{
     }
 
     void enterLocalBattleModes() {
-        LocalBattleModePanel modes = new LocalBattleModePanel(this::enterLocalBattle, this::returnFromLocalBattle);
+        enterBattleModes(false);
+    }
+
+    void enterCpuBattleModes() {
+        enterBattleModes(true);
+    }
+
+    private void enterBattleModes(boolean computerOpponent) {
+        LocalBattleModePanel modes = new LocalBattleModePanel(mode -> {
+            if (computerOpponent) enterCpuLevel(mode);
+            else enterBattle(mode, false, CpuLevel.NORMAL);
+        }, this::returnFromLocalBattle, computerOpponent);
         showBattleCard(modes, "LocalBattleModes");
         modes.focusChoice(0);
     }
 
-    private void enterLocalBattle(GameMode mode) {
-        localBattlePanel = new LocalBattlePanel(this, mode, this::returnFromLocalBattle);
+    private void enterCpuLevel(GameMode mode) {
+        CpuLevelPanel levels = new CpuLevelPanel(
+            level -> enterBattle(mode, true, level), () -> enterBattleModes(true));
+        showBattleCard(levels, "CpuLevel");
+        levels.focusDefault();
+    }
+
+    private void enterBattle(GameMode mode, boolean computerOpponent, CpuLevel cpuLevel) {
+        sizeWindowForGame(true);
+        localBattlePanel = computerOpponent
+            ? new LocalBattlePanel(this, mode, this::returnFromLocalBattle, cpuLevel)
+            : new LocalBattlePanel(this, mode, this::returnFromLocalBattle, false);
         showBattleCard(localBattlePanel, "LocalBattle");
         localBattlePanel.startMatch();
         localBattlePanel.requestFocusInWindow();
@@ -199,6 +235,7 @@ public class Maincontainer extends JFrame{
             localBattlePanel = null;
         }
         mainPanel.removeAll();
+        sizeWindowForGame(false);
         enterStart();
     }
 
@@ -257,11 +294,13 @@ public class Maincontainer extends JFrame{
         // key
         Integer[] keys = setting.getKeyCodes();
         ROTATE = keys[0]; DOWN = keys[1]; LEFT = keys[2]; RIGHT = keys[3]; PAUSE = keys[4]; HARD_DROP = keys[5];
+        HOLD = keys[6];
         // colorBlind
         colorPalette = setting.getColorPalette();
         // difficulty
         difficulty = Difficulty.parse(setting.getDifficulty()).orElse(Difficulty.NORMAL);
         timeLimitSeconds = Integer.parseInt(setting.getTimeLimitSeconds());
+        audio().setEnabled("On".equals(setting.getSound()));
 
         mainPanel.setBackground(Color.BLACK);
         mainPanel.setOpaque(true);
@@ -269,7 +308,12 @@ public class Maincontainer extends JFrame{
         setVisible(true);
     }
 
-    private void sizeWindowForGame(boolean twoPlayerNetworkScreen) {
+    private void sizeWindowForGame(boolean battle) {
+        if (!battle && isResizable() && (getExtendedState() & Frame.MAXIMIZED_BOTH) != 0) {
+            setExtendedState(Frame.NORMAL);
+        }
+        setMinimumSize(null);
+        setResizable(battle);
         if (!isDisplayable()) addNotify(); // Obtain native frame decorations before sizing.
         GraphicsConfiguration monitor = getGraphicsConfiguration();
         Rectangle workArea = new Rectangle(monitor.getBounds());
@@ -279,9 +323,24 @@ public class Maincontainer extends JFrame{
         Insets frame = getInsets();
         int availableWidth = Math.max(1, workArea.width - frame.left - frame.right);
         int availableHeight = Math.max(1, workArea.height - frame.top - frame.bottom);
-        // Keep both network boards in view together on smaller displays.
-        int width = twoPlayerNetworkScreen ? Math.min(WIDTH * 2, availableWidth) : WIDTH;
-        int height = twoPlayerNetworkScreen ? Math.min(HEIGHT, availableHeight) : HEIGHT;
+        if (battle) {
+            // Open at the equivalent of two regular canvases, scaled together to this monitor.
+            double scale = Math.min(1.0, Math.min(availableWidth / (2.0 * WIDTH),
+                availableHeight / (double) HEIGHT));
+            int width = Math.max(1, (int) Math.floor(WIDTH * 2 * scale));
+            int height = Math.max(1, (int) Math.floor(HEIGHT * scale));
+            Dimension floor = new Dimension(Math.min(width, 640), Math.min(height, 420));
+            // The P2P viewport keeps the live connection attached and follows the resized frame.
+            mainPanel.setPreferredSize(floor);
+            setMinimumSize(new Dimension(floor.width + frame.left + frame.right,
+                floor.height + frame.top + frame.bottom));
+            setSize(width + frame.left + frame.right, height + frame.top + frame.bottom);
+            validate();
+            keepWindowOnScreen(workArea);
+            return;
+        }
+        int width = WIDTH;
+        int height = HEIGHT;
         mainPanel.setPreferredSize(new Dimension(width, height));
         boolean keepConnectedContent = p2pPanel != null;
         boolean contentInstalled = SwingUtilities.isDescendingFrom(mainPanel, this);
@@ -305,6 +364,10 @@ public class Maincontainer extends JFrame{
                 Math.min(availableHeight, height + barHeight)));
         }
         pack();
+        keepWindowOnScreen(workArea);
+    }
+
+    private void keepWindowOnScreen(Rectangle workArea) {
         setLocation(Math.clamp(getX(), workArea.x, Math.max(workArea.x, workArea.x + workArea.width - getWidth())),
             Math.clamp(getY(), workArea.y, Math.max(workArea.y, workArea.y + workArea.height - getHeight())));
     }
@@ -316,6 +379,7 @@ public class Maincontainer extends JFrame{
         return difficulty == null ? Difficulty.NORMAL : difficulty;
     }
     public int getTimeLimitSeconds() { return timeLimitSeconds; }
+    GameAudio audio() { return GameAudio.shared(); }
 
     protected void setDifficulty(Difficulty difficulty) {
         this.difficulty = difficulty == null ? Difficulty.NORMAL : difficulty;
@@ -374,7 +438,7 @@ public class Maincontainer extends JFrame{
         - 만약 추가나 변경이 필요할 경우, isValidKeySetting()을 고쳐주시길 바랍니다.
         3. 설정 값이 추가 되었다면, 이를 반영해야하는 내용을 maincontainer의 applySetting()에 처리 방법을 기재해 주시길 바람
         */
-        private static final String[] KEY_NAMES = {"ROTATE", "DOWN", "LEFT", "RIGHT", "PAUSE", "HARD_DROP"};
+        private static final String[] KEY_NAMES = {"ROTATE", "DOWN", "LEFT", "RIGHT", "PAUSE", "HARD_DROP", "HOLD"};
         private LinkedHashMap<String, SettingComponent> currentSettingMap;
         private static final LinkedHashMap<String, ArrayList<String>> validSettingMap = new LinkedHashMap<>(Map.of(
             "windowSize", new ArrayList<>(List.of("600X500","750X625","900X750")),
@@ -383,7 +447,8 @@ public class Maincontainer extends JFrame{
             "resetScore", new ArrayList<>(List.of("false")),
             "colorBlind", new ArrayList<>(List.of("Normal","Protanopia","Deuteranopia","Tritanopia")),
             "difficulty", new ArrayList<>(List.of("Easy","Normal","Hard")),
-            "timeLimitSeconds", new ArrayList<>(List.of("60","180","300"))
+            "timeLimitSeconds", new ArrayList<>(List.of("60","180","300")),
+            "sound", new ArrayList<>(List.of("On","Off"))
         ));
 
         public Setting() {
@@ -428,14 +493,29 @@ public class Maincontainer extends JFrame{
             return getTimeLimitSeconds();
         }
 
+        protected String getSound() {
+            return currentSettingMap.get("sound").getCurrentSetting();
+        }
+
+        protected String nextSound() {
+            currentSettingMap.get("sound").changeSetting();
+            return getSound();
+        }
+
         // 문자열에서 새 배열을 만들므로 화면의 편집이 저장된 값에 전파되지 않는다.
         protected Integer[] getKeyCodes() {
             return parseKeyCodes(currentSettingMap.get("keySetting").getCurrentSetting());
         }
 
         protected void updateKeyCodes(Integer[] keys) {
+            int count = keys.length;
+            if (count != 6 && count != KEY_NAMES.length) {
+                throw new IllegalArgumentException("Expected six or seven key bindings");
+            }
             StringBuilder value = new StringBuilder();
-            for (int i = 0; i < KEY_NAMES.length; i++) {
+            // Legacy settings represent the implicit, collision-free Hold key with six entries.
+            if (count == KEY_NAMES.length && keys[6] == defaultHoldKey(keys)) count--;
+            for (int i = 0; i < count; i++) {
                 if (i > 0) value.append(',');
                 value.append(KEY_NAMES[i]).append('=').append(keys[i]);
             }
@@ -444,16 +524,26 @@ public class Maincontainer extends JFrame{
 
         private Integer[] parseKeyCodes(String value) {
             String[] parts = value.split(",", -1);
-            if (parts.length != KEY_NAMES.length) throw new IllegalArgumentException("Expected six key bindings");
+            if (parts.length != 6 && parts.length != KEY_NAMES.length) {
+                throw new IllegalArgumentException("Expected six or seven key bindings");
+            }
             Integer[] keys = new Integer[KEY_NAMES.length];
-            for (int i = 0; i < KEY_NAMES.length; i++) {
+            for (int i = 0; i < parts.length; i++) {
                 String[] keyValue = parts[i].split("=", -1);
                 if (keyValue.length != 2 || !keyValue[0].equals(KEY_NAMES[i])) {
                     throw new IllegalArgumentException("Unexpected key binding: " + parts[i]);
                 }
                 keys[i] = Integer.parseInt(keyValue[1]);
             }
+            if (parts.length == 6) keys[6] = defaultHoldKey(keys);
             return keys;
+        }
+
+        private static int defaultHoldKey(Integer[] keys) {
+            var existing = Arrays.asList(keys).subList(0, 6);
+            int key = KeyEvent.VK_C;
+            while (existing.contains(key)) key++;
+            return key;
         }
 
         private void decodeSetting() {

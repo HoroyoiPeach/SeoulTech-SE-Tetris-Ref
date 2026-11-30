@@ -50,9 +50,9 @@ public final class RefactoringRegressionTest {
     private static final String MARKER = ".refactoring-test-sandbox";
     private static final String DEFAULT_KEYS = "ROTATE=38,DOWN=40,LEFT=37,RIGHT=39,PAUSE=80,HARD_DROP=32";
     private static final String CUSTOM_KEYS = "ROTATE=87,DOWN=40,LEFT=37,RIGHT=39,PAUSE=80,HARD_DROP=32";
-    private static final String[] START_LABELS = {"CLASSIC", "ITEM", "LOCAL BATTLE", "P2P BATTLE", "MENU", "SCORE", "EXIT"};
-    private static final String[] SETTING_LABELS = {"Window Option: ", "Change Keys", "Reset Scoreboard", "Color Option: ", "Difficulty: ", "Time Limit (sec): ", "Reset setting", "Save and Exit"};
-    private static final String[] KEY_LABELS = {"Rotate: ", "Down: ", "Left: ", "Right: ", "Pause: ", "Hard Drop: ", "Save and Exit"};
+    private static final String[] START_LABELS = {"CLASSIC", "ITEM", "ITEM RUSH", "CPU BATTLE", "LOCAL BATTLE", "P2P BATTLE", "MENU", "SCORE", "EXIT"};
+    private static final String[] SETTING_LABELS = {"Window Option: ", "Change Keys", "Reset Scoreboard", "Color Option: ", "Difficulty: ", "Time Limit (sec): ", "Sound: ", "Reset setting", "Save and Exit"};
+    private static final String[] KEY_LABELS = {"Rotate: ", "Down: ", "Left: ", "Right: ", "Pause: ", "Hard Drop: ", "Hold: ", "Save and Exit"};
 
     @FunctionalInterface
     private interface CheckedRunnable {
@@ -243,19 +243,12 @@ public final class RefactoringRegressionTest {
         owner.enterStart();
         Startpanel start = (Startpanel) get(owner, "startPanel");
         checkNavigation(start, menuButtons(start, START_LABELS));
-        press(start, KeyEvent.VK_DOWN);
-        press(start, KeyEvent.VK_DOWN);
-        press(start, KeyEvent.VK_DOWN);
-        press(start, KeyEvent.VK_DOWN);
-        press(start, KeyEvent.VK_DOWN);
+        for (int i = 0; i < Arrays.asList(START_LABELS).indexOf("SCORE"); i++) press(start, KeyEvent.VK_DOWN);
         press(start, KeyEvent.VK_ENTER);
         require(((JPanel) get(owner, "scoreboardPanel")).getParent() == root, "SCORE에서 Enter를 누르면 점수판이 열려야 합니다.");
         owner.exitScoreboardEnterStart();
         start = (Startpanel) get(owner, "startPanel");
-        press(start, KeyEvent.VK_DOWN);
-        press(start, KeyEvent.VK_DOWN);
-        press(start, KeyEvent.VK_DOWN);
-        press(start, KeyEvent.VK_DOWN);
+        for (int i = 0; i < Arrays.asList(START_LABELS).indexOf("MENU"); i++) press(start, KeyEvent.VK_DOWN);
         press(start, KeyEvent.VK_ENTER);
         Settingpanel setting = (Settingpanel) get(owner, "settingPanel");
         require(setting.getParent() == root, "MENU에서 Enter를 누르면 설정이 열려야 합니다.");
@@ -321,8 +314,11 @@ public final class RefactoringRegressionTest {
         press(keys, KeyEvent.VK_B);
         press(keys, KeyEvent.VK_DOWN);
         press(keys, KeyEvent.VK_ENTER);
-        String expected = DEFAULT_KEYS.replace("ROTATE=38", "ROTATE=86").replace("HARD_DROP=32", "HARD_DROP=66");
-        require(value(owner.setting, "keySetting").equals(expected), "선택한 Rotate·Hard Drop 키만 변경돼야 합니다.");
+        press(keys, KeyEvent.VK_H);
+        press(keys, KeyEvent.VK_DOWN);
+        press(keys, KeyEvent.VK_ENTER);
+        String expected = DEFAULT_KEYS.replace("ROTATE=38", "ROTATE=86").replace("HARD_DROP=32", "HARD_DROP=66") + ",HOLD=72";
+        require(value(owner.setting, "keySetting").equals(expected), "선택한 Rotate·Hard Drop·Hold 키가 저장돼야 합니다.");
         owner.setting.exportSetting();
         require(value(owner.new Setting(), "keySetting").equals(expected), "여섯 키의 저장·재로드가 유지돼야 합니다.");
     }
@@ -340,11 +336,9 @@ public final class RefactoringRegressionTest {
         press(first, KeyEvent.VK_DOWN);
         Startpanel second = new Startpanel(owner);
         List<JPanel> secondButtons = menuButtons(second, START_LABELS);
-        press(first, KeyEvent.VK_DOWN);
-        press(first, KeyEvent.VK_DOWN);
-        press(first, KeyEvent.VK_DOWN);
-        press(first, KeyEvent.VK_DOWN);
-        assertSelection(firstButtons, 5);
+        int scoreIndex = Arrays.asList(START_LABELS).indexOf("SCORE");
+        for (int i = 1; i < scoreIndex; i++) press(first, KeyEvent.VK_DOWN);
+        assertSelection(firstButtons, scoreIndex);
         assertSelection(secondButtons, 0);
         press(first, KeyEvent.VK_ENTER);
         require(((JPanel) get(owner, "scoreboardPanel")).getParent() == root, "첫 화면의 Enter가 첫 화면에서 선택한 SCORE를 실행해야 합니다.");
@@ -444,7 +438,7 @@ public final class RefactoringRegressionTest {
         Maincontainer owner = owner("keySetting:" + CUSTOM_KEYS + "\nwindowSize:900X750\ncolorBlind:Tritanopia\n");
         require(value(owner.setting, "keySetting").equals(CUSTOM_KEYS), "초기화 전 사용자 키가 로드되어야 합니다.");
         Settingpanel panel = new Settingpanel(owner);
-        for (int i = 0; i < 6; i++) call(panel, "selectDown");
+        for (int i = 0; i < 7; i++) call(panel, "selectDown");
         call(panel, "selectEnter"); // 실제 Reset setting 메뉴 실행.
         owner.setting.exportSetting();
         Maincontainer.Setting loaded = owner.new Setting();
@@ -476,7 +470,7 @@ public final class RefactoringRegressionTest {
     private static void keyFileValidation() throws Exception {
         List<String> invalid = List.of(
             "", DEFAULT_KEYS.substring(0, DEFAULT_KEYS.lastIndexOf(',')),
-            DEFAULT_KEYS + ",EXTRA=65", DEFAULT_KEYS + ",", DEFAULT_KEYS.replace(",DOWN", ",,DOWN"),
+            DEFAULT_KEYS + ",HOLD=38", DEFAULT_KEYS + ",EXTRA=65", DEFAULT_KEYS + ",", DEFAULT_KEYS.replace(",DOWN", ",,DOWN"),
             DEFAULT_KEYS.replace("ROTATE=38", "TURN=38"),
             DEFAULT_KEYS.replace("ROTATE=38,DOWN=40", "DOWN=40,ROTATE=38"),
             DEFAULT_KEYS.replace("ROTATE=38", "ROTATE="),
@@ -501,6 +495,8 @@ public final class RefactoringRegressionTest {
     private static void keyFileRoundTrip() throws Exception {
         for (String keys : List.of(CUSTOM_KEYS,
                 "ROTATE=65,DOWN=83,LEFT=68,RIGHT=70,PAUSE=71,HARD_DROP=72",
+                DEFAULT_KEYS + ",HOLD=72",
+                DEFAULT_KEYS.replace("ROTATE=38", "ROTATE=67"),
                 DEFAULT_KEYS.replace("HARD_DROP=32", "HARD_DROP=10"),
                 DEFAULT_KEYS.replace("ROTATE=38", "ROTATE=+0038"))) {
             Maincontainer owner = owner("keySetting:" + keys + "\n");
@@ -512,6 +508,8 @@ public final class RefactoringRegressionTest {
             press(settings, KeyEvent.VK_ENTER);
             Integer[] actual = (Integer[]) get(keyPanel(settings), "currentKey");
             String[] parts = keys.split(",");
+            require(actual.length == 7 && new java.util.HashSet<>(Arrays.asList(actual)).size() == 7,
+                "기존 여섯 키에 충돌하지 않는 홀드 키가 필요합니다.");
             for (int i = 0; i < parts.length; i++) {
                 require(actual[i] == Integer.parseInt(parts[i].split("=")[1]), "여섯 키의 순서와 번호를 보존해야 합니다.");
             }

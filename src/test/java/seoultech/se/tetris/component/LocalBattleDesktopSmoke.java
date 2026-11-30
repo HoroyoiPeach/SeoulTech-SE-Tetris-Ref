@@ -19,6 +19,8 @@ import javax.swing.SwingUtilities;
 import seoultech.se.tetris.Difficulty;
 import seoultech.se.tetris.GameMode;
 import seoultech.se.tetris.game.BattleMatchSnapshot;
+import seoultech.se.tetris.game.MatchDecision;
+import seoultech.se.tetris.game.MatchOutcome;
 import seoultech.se.tetris.score.ScoreStore;
 
 /**
@@ -90,13 +92,32 @@ public final class LocalBattleDesktopSmoke {
     }
 
     private static LocalBattlePanel enter(Maincontainer frame, GameMode mode) throws Exception {
+        return enter(frame, mode, false);
+    }
+
+    static void chooseStart(Startpanel start, String label) {
+        JLabel caption = find(start, JLabel.class, candidate -> label.equals(candidate.getText()));
+        check(caption != null, "the start menu must contain " + label);
+        for (int i = 0; i < 12; i++) {
+            if (caption.getParent().isOpaque()) {
+                key(start, KeyEvent.VK_ENTER);
+                return;
+            }
+            key(start, KeyEvent.VK_DOWN);
+        }
+        throw new AssertionError("unreachable start option: " + label);
+    }
+
+    private static LocalBattlePanel enter(Maincontainer frame, GameMode mode, boolean cpu) throws Exception {
+        return cpu ? enterCpu(frame, mode, CpuLevel.NORMAL, null) : enterLocal(frame, mode);
+    }
+
+    private static LocalBattlePanel enterLocal(Maincontainer frame, GameMode mode) throws Exception {
         return onEdt(() -> {
             Startpanel start = find(frame.getContentPane(), Startpanel.class,
                 candidate -> candidate.isShowing());
             check(start != null, "the actual application must show its start menu");
-            key(start, KeyEvent.VK_DOWN);
-            key(start, KeyEvent.VK_DOWN);
-            key(start, KeyEvent.VK_ENTER);
+            chooseStart(start, "LOCAL BATTLE");
 
             check(button(frame.getContentPane(), "CLASSIC") != null,
                 "local battle mode selection must offer Classic");
@@ -121,7 +142,42 @@ public final class LocalBattleDesktopSmoke {
         });
     }
 
+    private static LocalBattlePanel enterCpu(Maincontainer frame, GameMode mode, CpuLevel level,
+            Path levelEvidence) throws Exception {
+        return onEdt(() -> {
+            Startpanel start = find(frame.getContentPane(), Startpanel.class,
+                candidate -> candidate.isShowing());
+            check(start != null, "the actual application must show its start menu");
+            chooseStart(start, "CPU BATTLE");
+            check(button(frame.getContentPane(), mode.displayName().toUpperCase()) != null,
+                "CPU battle must first offer a game mode");
+            button(frame.getContentPane(), mode.displayName().toUpperCase()).doClick();
+
+            for (CpuLevel choice : CpuLevel.values()) {
+                check(button(frame.getContentPane(), choice.name()) != null,
+                    "CPU battle must offer level " + choice);
+            }
+            check(button(frame.getContentPane(), "BACK") != null,
+                "CPU level selection must return to the mode choices");
+            if (levelEvidence != null) capture(frame, levelEvidence);
+            button(frame.getContentPane(), level.name()).doClick();
+
+            Component selected = named(frame.getContentPane(), "localBattlePanel");
+            check(selected instanceof LocalBattlePanel && selected.isShowing(),
+                level + " CPU selection must show the battle screen");
+            LocalBattlePanel battle = (LocalBattlePanel) selected;
+            check(battle.isRunning() && battle.cpuLevel() == level,
+                "the selected CPU level must control the running opponent");
+            JLabel controls = find(battle, JLabel.class,
+                candidate -> "opponentControls".equals(candidate.getName()));
+            check(controls != null && controls.getText().contains("CPU  " + level),
+                "the battle HUD must show the active CPU level");
+            return battle;
+        });
+    }
+
     static void verifyDisplay(Maincontainer frame, String size, String palette) throws Exception {
+        var menuSize = frame.getSize();
         LocalBattlePanel battle = enter(frame, GameMode.CLASSIC);
         frame.validate();
         Board first = (Board) named(battle, "player1Board");
@@ -141,9 +197,39 @@ public final class LocalBattleDesktopSmoke {
             label + " boards must not overlap or leave the configured canvas");
         check(usesCurrentPieceColor(first) && usesCurrentPieceColor(second),
             label + " must paint both active pieces with the selected palette");
+        verifyBattleWindow(frame, first, second);
 
         button(battle, "MENU").doClick();
         check(!battle.isRunning(), label + " display check must stop the match on exit");
+        check(!frame.isResizable() && frame.getSize().equals(menuSize),
+            label + " leaving a resized match must restore the configured menu window");
+    }
+
+    static void verifyBattleWindow(Maincontainer window, Board first, Board second) {
+        var initial = window.getSize();
+        var monitor = window.getGraphicsConfiguration();
+        var screen = monitor.getBounds();
+        var reserved = window.getToolkit().getScreenInsets(monitor);
+        var trim = window.getInsets();
+        int availableWidth = screen.width - reserved.left - reserved.right - trim.left - trim.right;
+        int availableHeight = screen.height - reserved.top - reserved.bottom - trim.top - trim.bottom;
+        double scale = Math.min(1, Math.min(availableWidth / (2.0 * window.getConfiguredWidth()),
+            availableHeight / (double) window.getConfiguredHeight()));
+        check(window.isResizable() && Math.abs(initial.width - trim.left - trim.right
+                - 2 * window.getConfiguredWidth() * scale) <= 1
+                && Math.abs(initial.height - trim.top - trim.bottom - window.getConfiguredHeight() * scale) <= 1,
+            "battle window must open wide with both dimensions fitted to the monitor");
+        var minimum = window.getMinimumSize();
+        for (var size : List.of(minimum, new java.awt.Dimension(initial.width, minimum.height), initial)) {
+            window.setSize(size);
+            window.validate();
+            for (Board board : List.of(first, second)) {
+                check(board.getWidth() > 0 && Math.abs(board.getWidth() - board.getHeight() * 330.0 / 580) <= 2,
+                    "resizing must preserve the regular board proportions: " + board.getSize());
+                check(board.getVisibleRect().equals(new java.awt.Rectangle(board.getSize())),
+                    "both boards must stay fully visible without scrolling");
+            }
+        }
     }
 
     private static boolean usesCurrentPieceColor(Board board) {
@@ -185,6 +271,15 @@ public final class LocalBattleDesktopSmoke {
                     && named(battle, "player2Incoming") != null,
                 mode + " battle must show both incoming-attack previews");
 
+            var firstPiece = player1.snapshot().current();
+            var secondPiece = player2.snapshot().current();
+            key(battle, Maincontainer.HOLD);
+            check(firstPiece.equals(player1.snapshot().held()) && player2.snapshot().held() == null,
+                mode + " first player must have an independent hold slot");
+            key(battle, KeyEvent.VK_Q);
+            check(secondPiece.equals(player2.snapshot().held()) && firstPiece.equals(player1.snapshot().held()),
+                mode + " second player must use their own hold key");
+
             int player1X = player1.snapshot().x();
             int player2X = player2.snapshot().x();
             key(battle, Maincontainer.LEFT);
@@ -216,18 +311,41 @@ public final class LocalBattleDesktopSmoke {
         throw new AssertionError(mode + " must reach a normal battle result from repeated hard drops");
     }
 
+    private record BoardLayout(java.awt.Rectangle first, java.awt.Rectangle second) { }
+
+    private static BoardLayout boardLayout(Maincontainer frame, LocalBattlePanel battle) {
+        frame.validate();
+        Board first = (Board) named(battle, "player1Board");
+        Board second = (Board) named(battle, "player2Board");
+        return new BoardLayout(
+            SwingUtilities.convertRectangle(first.getParent(), first.getBounds(), battle),
+            SwingUtilities.convertRectangle(second.getParent(), second.getBounds(), battle));
+    }
+
     private static void verifyResultRematchAndExit(Maincontainer frame, LocalBattlePanel battle,
-            GameMode mode, Path evidence, List<ScoreStore.Score> baselineScores) throws Exception {
+            GameMode mode, Path evidence, List<ScoreStore.Score> baselineScores,
+            BoardLayout playingLayout) throws Exception {
         onEdt(() -> {
             BattleMatchSnapshot result = battle.snapshot();
             check(result.decision().isPresent() && result.stopped() && !battle.isRunning(),
                 mode + " must finalize exactly one shared match result");
-            JLabel resultLabel = (JLabel) named(battle, "matchResult");
-            check(resultLabel != null && !resultLabel.getText().isBlank(),
-                mode + " result must be visible to both players");
+            MatchDecision decision = result.decision().orElseThrow();
+            JLabel firstResult = (JLabel) named(battle, "player1Result");
+            JLabel secondResult = (JLabel) named(battle, "player2Result");
+            check(firstResult != null && secondResult != null,
+                mode + " must keep one result overlay inside each player board");
+            String expectedFirst = decision.outcome() == MatchOutcome.DRAW
+                ? "DRAW" : decision.outcome() == MatchOutcome.LOCAL_WIN ? "WIN" : "LOSE";
+            String expectedSecond = decision.outcome() == MatchOutcome.DRAW
+                ? "DRAW" : decision.outcome() == MatchOutcome.REMOTE_WIN ? "WIN" : "LOSE";
+            check(firstResult.isVisible() && secondResult.isVisible()
+                    && expectedFirst.equals(firstResult.getText()) && expectedSecond.equals(secondResult.getText()),
+                mode + " must label the winner and loser on their respective boards");
             JButton newMatch = (JButton) named(battle, "newMatchButton");
             check(newMatch != null && newMatch.isEnabled(),
                 mode + " result must enable a rematch");
+            check(boardLayout(frame, battle).equals(playingLayout),
+                mode + " result text must not move or resize either game board");
             check(ScoreStore.readRanked().equals(baselineScores),
                 mode + " local battle result must preserve the existing single-player scoreboard");
             capture(frame, evidence.resolve(mode.name().toLowerCase() + ".png"));
@@ -241,6 +359,10 @@ public final class LocalBattleDesktopSmoke {
             check(restarted.firstPendingAttackRows().isEmpty()
                     && restarted.secondPendingAttackRows().isEmpty(),
                 mode + " rematch must reset both attack queues");
+            check(!firstResult.isVisible() && !secondResult.isVisible(),
+                mode + " rematch must clear both board result overlays");
+            check(boardLayout(frame, battle).equals(playingLayout),
+                mode + " rematch must restore the same game-board bounds");
 
             JButton menu = (JButton) named(battle, "menuButton");
             check(menu != null, mode + " local battle must have an in-game menu exit");
@@ -259,6 +381,7 @@ public final class LocalBattleDesktopSmoke {
         Path data = Files.createTempDirectory("tetris-local-battle-data-");
         Path evidence = Path.of("build/reports/desktop/local-battle");
         Files.createDirectories(evidence);
+        Files.createDirectories(evidence.resolveSibling("cpu-battle"));
         System.setProperty("tetris.dataDir", data.toString());
         ScoreStore.clear();
         ScoreStore.append("BASELINE", 777, Difficulty.HARD, GameMode.ITEM);
@@ -274,9 +397,35 @@ public final class LocalBattleDesktopSmoke {
             for (GameMode mode : GameMode.values()) {
                 LocalBattlePanel battle = enter(frame, mode);
                 verifyStructureAndIndependentInput(battle, mode);
+                BoardLayout playingLayout = onEdt(() -> boardLayout(frame, battle));
                 finishWithSyntheticHardDrops(battle, mode);
-                verifyResultRematchAndExit(frame, battle, mode, evidence, baselineScores);
+                verifyResultRematchAndExit(frame, battle, mode, evidence, baselineScores, playingLayout);
             }
+            for (CpuLevel level : CpuLevel.values()) {
+                Path levelEvidence = evidence.resolveSibling("cpu-level.png");
+                LocalBattlePanel cpu = enterCpu(frame, GameMode.ITEM_RUSH, level,
+                    level == CpuLevel.NORMAL ? levelEvidence : null);
+                BoardLayout cpuPlayingLayout = onEdt(() -> boardLayout(frame, cpu));
+                var initial = onEdt(() -> cpu.snapshot().second().fixedCells());
+                long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(16);
+                while (onEdt(() -> cpu.snapshot().second().fixedCells().equals(initial))) {
+                    check(System.nanoTime() < deadline,
+                        level + " CPU must place a piece without player input");
+                    Thread.sleep(50);
+                }
+                onEdt(() -> {
+                    check(boardLayout(frame, cpu).equals(cpuPlayingLayout),
+                        "CPU actions must not move or resize either game board");
+                    if (level == CpuLevel.NORMAL) capture(frame, evidence.resolve("cpu-item-rush.png"));
+                    return null;
+                });
+                finishWithSyntheticHardDrops(cpu, GameMode.ITEM_RUSH);
+                Path resultEvidence = evidence.resolveSibling("cpu-battle").resolve(level.name().toLowerCase());
+                Files.createDirectories(resultEvidence);
+                verifyResultRematchAndExit(frame, cpu, GameMode.ITEM_RUSH, resultEvidence,
+                    baselineScores, cpuPlayingLayout);
+            }
+
         } finally {
             onEdt(() -> {
                 frame.dispose();

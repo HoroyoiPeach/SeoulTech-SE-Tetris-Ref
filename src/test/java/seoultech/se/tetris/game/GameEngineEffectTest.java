@@ -62,6 +62,7 @@ class GameEngineEffectTest {
         fixture.engine.handle(GameCommand.ROTATE);
         fixture.engine.handle(GameCommand.SOFT_DROP);
         fixture.engine.handle(GameCommand.HARD_DROP);
+        fixture.engine.handle(GameCommand.HOLD);
         GameUpdate stopped = fixture.engine.stop();
         fixture.engine.advance(5_000_000_000L);
 

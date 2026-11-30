@@ -4,18 +4,30 @@ import java.util.Locale;
 import java.util.Optional;
 
 public enum GameMode {
-    CLASSIC("Classic"),
-    ITEM("Item"),
-    TIME_LIMIT("Time Limit");
+    CLASSIC("Classic", 0),
+    ITEM("Item", 10),
+    ITEM_RUSH("Item Rush", 3),
+    TIME_LIMIT("Time Limit", 0);
 
     private final String displayName;
+    private final int itemInterval;
 
-    GameMode(String displayName) {
+    GameMode(String displayName, int itemInterval) {
         this.displayName = displayName;
+        this.itemInterval = itemInterval;
     }
 
     public String displayName() {
         return displayName;
+    }
+
+    public boolean hasItems() {
+        return itemInterval > 0;
+    }
+
+    /** Number of cleared lines required for one item. Zero means that items are disabled. */
+    public int itemInterval() {
+        return itemInterval;
     }
 
     public static Optional<GameMode> parse(String value) {

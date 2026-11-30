@@ -13,7 +13,6 @@ import java.awt.geom.AffineTransform;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
-import javax.swing.border.CompoundBorder;
 import seoultech.se.tetris.game.GameSnapshot;
 
 /** Renders immutable engine snapshots and contains no game rules or timers. */
@@ -30,11 +29,10 @@ public final class Board extends JComponent {
     }
 
     void refreshTheme() {
-        setBackground(changeColor(Color.BLACK));
-        CompoundBorder border = BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(changeColor(Color.GRAY), 10),
-            BorderFactory.createLineBorder(changeColor(Color.DARK_GRAY), 5));
-        setBorder(border);
+        setBackground(ArcadeTheme.background());
+        setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(ArcadeTheme.line()),
+            BorderFactory.createMatteBorder(5, 5, 5, 5, ArcadeTheme.surface())));
         repaint();
     }
 
@@ -53,7 +51,7 @@ public final class Board extends JComponent {
         Graphics2D g = (Graphics2D) graphics.create();
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(changeColor(Color.BLACK));
+            g.setColor(getBackground());
             g.fillRect(0, 0, getWidth(), getHeight());
             if (snapshot == null) return;
 
@@ -73,6 +71,14 @@ public final class Board extends JComponent {
             g.translate(insets.left, insets.top);
             g.scale(scaleX, scaleY);
 
+            int cellWidth = metrics.charWidth(' ');
+            g.setColor(ArcadeTheme.surface());
+            for (int x = 1; x <= snapshot.width() + 1; x++) {
+                g.drawLine(x * cellWidth, lineHeight, x * cellWidth, (snapshot.height() + 1) * lineHeight);
+            }
+            for (int y = 1; y <= snapshot.height() + 1; y++) {
+                g.drawLine(cellWidth, y * lineHeight, (snapshot.width() + 1) * cellWidth, y * lineHeight);
+            }
             drawBorder(g, metrics, lineHeight);
             drawFixedCells(g, metrics, lineHeight);
             drawGhost(g, metrics, lineHeight);
@@ -86,7 +92,7 @@ public final class Board extends JComponent {
     }
 
     private void drawBorder(Graphics2D g, FontMetrics metrics, int lineHeight) {
-        g.setColor(changeColor(Color.WHITE));
+        g.setColor(ArcadeTheme.muted().darker());
         String horizontal = "X".repeat(BORDER_COLUMNS);
         drawText(g, metrics, horizontal, 0, 0, lineHeight);
         for (int row = 0; row < snapshot.height(); row++) {
@@ -136,7 +142,7 @@ public final class Board extends JComponent {
         for (GameSnapshot.OverlayCell cell : snapshot.effect().overlayCells()) {
             int x = metrics.stringWidth(" ".repeat(cell.x() + 1));
             int y = (cell.y() + 1) * lineHeight;
-            g.setColor(changeColor(Color.BLACK));
+            g.setColor(getBackground());
             g.fillRect(x, y, metrics.stringWidth(" "), lineHeight);
             if (!cell.text().isEmpty()) {
                 g.setColor(changeColor(new Color(cell.argb(), true)));

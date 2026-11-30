@@ -5,7 +5,6 @@ import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledDocument;
 
-import static seoultech.se.tetris.component.Maincontainer.changeColor;
 
 import java.awt.*;
 import java.awt.event.KeyEvent;
@@ -16,7 +15,7 @@ import seoultech.se.tetris.GameMode;
 import seoultech.se.tetris.score.ScoreStore;
 
 public class Scoreboardpanel extends JPanel{
-    private static final List<GameMode> RANKED_MODES = List.of(GameMode.CLASSIC, GameMode.ITEM);
+    private static final List<GameMode> RANKED_MODES = List.of(GameMode.CLASSIC, GameMode.ITEM, GameMode.ITEM_RUSH);
 
     private Maincontainer maincontainer;
     private final Runnable onExit;
@@ -39,7 +38,7 @@ public class Scoreboardpanel extends JPanel{
 
     Scoreboardpanel(Maincontainer maincontainer, GameMode mode, Runnable onExit) {
         setLayout(null);
-        setBackground(changeColor(Color.LIGHT_GRAY));
+        setBackground(ArcadeTheme.background());
         setBorder(BorderFactory.createEmptyBorder(20,20,20,20));
         this.maincontainer = maincontainer;
         this.onExit = onExit;
@@ -51,20 +50,30 @@ public class Scoreboardpanel extends JPanel{
         scorepanel = new JTextPane();
         scorepanel.setEditable(false);
         scorepanel.setFocusable(false);
-        scorepanel.setBorder(BorderFactory.createLineBorder(changeColor(Color.GRAY), 1));
-        scorepanel.setOpaque(false);
+        scorepanel.setBorder(BorderFactory.createEmptyBorder(10, 15, 12, 12));
+        scorepanel.setBackground(ArcadeTheme.surface());
         scorepanel.setMargin(new Insets(10, 10, 10, 10));
+        JLabel title = new JLabel("SCORE");
+        title.setFont(new Font(Font.MONOSPACED, Font.BOLD, 32));
+        title.setForeground(ArcadeTheme.text());
+        title.setBounds(22, 14, WIDTH - 44, 42);
+        add(title);
         JPanel filters = new JPanel(new GridLayout(1, modeButtons.length, 6, 0));
         filters.setOpaque(false);
-        filters.setBounds(10, 10, WIDTH - 20, 32);
+        filters.setBounds(22, 68, WIDTH - 44, 36);
         ButtonGroup filterGroup = new ButtonGroup();
         for (int index = 0; index < modeButtons.length; index++) {
             GameMode filterMode = index == 0 ? null : RANKED_MODES.get(index - 1);
             JToggleButton button = new JToggleButton(index == 0 ? "All" : filterMode.displayName());
             MenuButtons.styleActionButton(button);
+            button.setFont(button.getFont().deriveFont(14f));
+            button.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
             button.setOpaque(false);
             button.addItemListener(event -> {
                 button.setOpaque(button.isSelected());
+                button.setBorder(button.isSelected()
+                    ? BorderFactory.createLineBorder(ArcadeTheme.accent(), 2)
+                    : BorderFactory.createEmptyBorder(2, 2, 2, 2));
                 button.repaint();
             });
             button.addActionListener(event -> showMode(filterMode));
@@ -76,25 +85,21 @@ public class Scoreboardpanel extends JPanel{
         JScrollPane rankings = new JScrollPane(scorepanel);
         rankings.getVerticalScrollBar().setFocusable(false);
         rankings.getHorizontalScrollBar().setFocusable(false);
-        rankings.setBounds(10, 50, WIDTH - 20, 3 * (HEIGHT - 20) / 4 - 40);
+        rankings.setBounds(22, 118, WIDTH - 44, HEIGHT - 210);
+        rankings.setBorder(BorderFactory.createLineBorder(ArcadeTheme.line()));
+        rankings.getViewport().setBackground(ArcadeTheme.surface());
         rankings.setOpaque(false);
-        rankings.getViewport().setOpaque(false);
+        rankings.getViewport().setOpaque(true);
 
         JPanel buttonpanel = new JPanel();
         buttonpanel.setLayout(new GridLayout());
         buttonpanel.setOpaque(false); // 투명 배경
 
-            JLabel exitbutton = new JLabel("Return to Main", SwingConstants.CENTER);
-            exitbutton.setFont(new Font("Courier", Font.BOLD, 16));
-            exitbutton.setForeground(changeColor(Color.BLACK));
-            exitbutton.setBackground(changeColor(Color.GRAY));
-            exitbutton.setOpaque(true);
-
-        Dimension labelSize = exitbutton.getPreferredSize();
-        int panelWidth = labelSize.width + 20;
-        int panelHeight = labelSize.height + 20;
-        buttonpanel.setBounds((WIDTH-panelWidth)/2, (3*(HEIGHT-20)/4+10)+((HEIGHT-10)-(3*(HEIGHT-20)/4+10)-panelHeight)/2, panelWidth, panelHeight);
-        buttonpanel.add(exitbutton);
+        JButton exitButton = new JButton("Return to Main");
+        MenuButtons.styleActionButton(exitButton);
+        exitButton.addActionListener(event -> onExit.run());
+        buttonpanel.setBounds((WIDTH - 200) / 2, HEIGHT - 65, 200, 38);
+        buttonpanel.add(exitButton);
 
         add(filters);
         add(rankings);
@@ -129,8 +134,9 @@ public class Scoreboardpanel extends JPanel{
 		StyleConstants.setFontSize(styleSet, 18);
 		StyleConstants.setFontFamily(styleSet, "Courier");
         StyleConstants.setBold(styleSet, true);
-		StyleConstants.setForeground(styleSet, changeColor(Color.BLACK));
-		StyleConstants.setLineSpacing(styleSet, -0.1f);
+		StyleConstants.setForeground(styleSet, ArcadeTheme.text());
+		StyleConstants.setSpaceBelow(styleSet, 5f);
+        doc.setParagraphAttributes(0, doc.getLength(), styleSet, false);
         doc.setCharacterAttributes(0, doc.getLength(), styleSet, false);
         scorepanel.setStyledDocument(doc);
         int selectedIndex = selectedMode == null ? 0 : RANKED_MODES.indexOf(selectedMode) + 1;
@@ -154,6 +160,7 @@ public class Scoreboardpanel extends JPanel{
     private void cycleMode(int delta) {
         int index = selectedMode == null ? 0 : RANKED_MODES.indexOf(selectedMode) + 1;
         int next = Math.floorMod(index + delta, modeButtons.length);
+        MenuButtons.playSelect();
         showMode(next == 0 ? null : RANKED_MODES.get(next - 1));
     }
 
@@ -178,6 +185,7 @@ public class Scoreboardpanel extends JPanel{
             String label = scoreLabel(visibleScores.get(index));
             SimpleAttributeSet highlight = new SimpleAttributeSet();
             StyleConstants.setBackground(highlight, new Color(255, 225, 100));
+            StyleConstants.setForeground(highlight, Color.BLACK);
             StyleConstants.setBold(highlight, true);
             scorepanel.getStyledDocument().setCharacterAttributes(start, label.length(), highlight, false);
         }
@@ -208,6 +216,7 @@ public class Scoreboardpanel extends JPanel{
 		}
 	}
     protected void selectEnter() {
+        MenuButtons.playConfirm();
         onExit.run();
     }
 }

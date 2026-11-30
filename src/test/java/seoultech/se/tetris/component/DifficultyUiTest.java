@@ -2,6 +2,7 @@ package seoultech.se.tetris.component;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
@@ -34,13 +35,14 @@ class DifficultyUiTest {
     }
 
     @Test
-    void startMenuKeepsSevenActionsAndSavedDifficultyRoundTrips() throws Exception {
+    void startMenuKeepsSoloAndBattleActionsAndSavedDifficultyRoundTrips() throws Exception {
         System.setProperty("tetris.dataDir", temporary.toString());
         TestMaincontainer owner = owner();
         Startpanel start = new Startpanel(owner);
 
-        assertEquals(7, menuSize(start));
-        for (String action : List.of("CLASSIC", "ITEM", "LOCAL BATTLE", "P2P BATTLE", "MENU", "SCORE", "EXIT")) {
+        assertEquals(9, menuSize(start));
+        for (String action : List.of("CLASSIC", "ITEM", "ITEM RUSH", "CPU BATTLE",
+                "LOCAL BATTLE", "P2P BATTLE", "MENU", "SCORE", "EXIT")) {
             assertEquals(action, label(start, action).getText());
         }
 
@@ -52,12 +54,28 @@ class DifficultyUiTest {
     }
 
     @Test
+    void startMenuNaturalHeightKeepsFirstAndLastButtonsInsideTheList() throws Exception {
+        Startpanel start = new Startpanel(owner());
+        start.setSize(500, 600);
+        layoutTree(start);
+
+        Container classic = label(start, "CLASSIC").getParent();
+        Container exit = label(start, "EXIT").getParent();
+        assertSame(classic.getParent(), exit.getParent());
+        Container list = classic.getParent();
+        assertTrue(classic.getY() >= 8);
+        assertTrue(exit.getY() + exit.getHeight() <= list.getHeight() - 8);
+        assertTrue(list.getPreferredSize().height >= exit.getPreferredSize().height
+            + exit.getY() + 8);
+    }
+
+    @Test
     void settingsMenuCyclesSavesResetsAndAppliesDifficultyToNewGame() throws Exception {
         System.setProperty("tetris.dataDir", temporary.toString());
         TestMaincontainer owner = owner();
         Settingpanel settings = new Settingpanel(owner);
 
-        assertEquals(8, menuSize(settings));
+        assertEquals(9, menuSize(settings));
         assertEquals("Difficulty: ", label(settings, "Difficulty: ").getText());
         assertEquals("Easy", label(settings, "Easy").getText());
 
@@ -68,6 +86,7 @@ class DifficultyUiTest {
             assertEquals(difficulty, label(settings, difficulty).getText());
         }
 
+        press(settings, KeyEvent.VK_DOWN);
         press(settings, KeyEvent.VK_DOWN);
         press(settings, KeyEvent.VK_DOWN);
         press(settings, KeyEvent.VK_DOWN);
@@ -217,5 +236,12 @@ class DifficultyUiTest {
             }
         }
         throw new AssertionError("Missing label with prefix: " + prefix);
+    }
+
+    private static void layoutTree(Container root) {
+        root.doLayout();
+        for (Component child : root.getComponents()) {
+            if (child instanceof Container container) layoutTree(container);
+        }
     }
 }

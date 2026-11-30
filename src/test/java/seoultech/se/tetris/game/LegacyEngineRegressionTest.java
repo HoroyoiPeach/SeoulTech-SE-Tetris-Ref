@@ -162,7 +162,8 @@ class LegacyEngineRegressionTest {
         GameSnapshot paused = fixture.engine.handle(GameCommand.TOGGLE_PAUSE).snapshot();
 
         for (GameCommand command : List.of(GameCommand.LEFT, GameCommand.RIGHT,
-                GameCommand.ROTATE, GameCommand.SOFT_DROP, GameCommand.HARD_DROP)) {
+                GameCommand.ROTATE, GameCommand.SOFT_DROP, GameCommand.HARD_DROP,
+                GameCommand.HOLD)) {
             assertEquals(paused, fixture.engine.handle(command).snapshot(), command.toString());
         }
         assertEquals(paused, fixture.engine.advance(paused.dropIntervalNanos()).snapshot());

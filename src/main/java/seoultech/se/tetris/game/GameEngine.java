@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
-import seoultech.se.tetris.GameMode;
 import seoultech.se.tetris.attack.AttackEvent;
 import seoultech.se.tetris.attack.AttackRow;
 import seoultech.se.tetris.attack.AttackRules;
@@ -55,6 +54,7 @@ public final class GameEngine {
             case ROTATE -> { rotate(); yield update(null, null); }
             case SOFT_DROP -> dropOne();
             case HARD_DROP -> hardDrop();
+            case HOLD -> hold();
             case TOGGLE_PAUSE -> throw new AssertionError("handled above");
         };
     }
@@ -95,15 +95,12 @@ public final class GameEngine {
             return endGame();
         }
         state.current = state.next;
-        if (config.mode() == GameMode.ITEM && state.pendingItems > 0) {
-            state.next = requireFresh(blocks.nextItemBlock());
-            state.pendingItems--;
-        } else {
-            state.next = requireFresh(blocks.nextBlock(config.difficulty()));
-        }
+        state.currentRotations = 0;
+        state.next = nextQueuedBlock();
         state.x = 3;
         state.y = 0;
         state.anchorTouched = false;
+        state.holdAvailable = true;
         state.phase = GamePhase.ACTIVE;
         return update(null, null);
     }
@@ -151,7 +148,8 @@ public final class GameEngine {
         return new GameSnapshot(
             GameState.WIDTH, GameState.HEIGHT, config.mode(), config.difficulty(), state.phase,
             state.paused, fixedRows, showsActive ? piece(state.current) : null,
-            state.next == null ? null : piece(state.next), showsActive ? state.x : null,
+            state.next == null ? null : piece(state.next), state.held == null ? null : piece(state.held),
+            showsActive && state.holdAvailable, showsActive ? state.x : null,
             showsActive ? state.y : null, showsActive ? ghostY() : null, state.score,
             state.clearedLines, state.level, dropIntervalNanos(), bitSetValues(state.highlightedRows),
             snapshotEffect());
@@ -178,6 +176,41 @@ public final class GameEngine {
             state.score += state.level;
         }
         return lockCurrent();
+    }
+
+    private GameUpdate hold() {
+        if (!state.holdAvailable || state.current == null || state.next == null) {
+            return update(null, null);
+        }
+        restoreCurrentOrientation();
+        Block outgoing = state.current;
+        if (state.held == null) {
+            state.current = state.next;
+            state.next = nextQueuedBlock();
+        } else {
+            state.current = state.held;
+        }
+        state.held = outgoing;
+        state.currentRotations = 0;
+        state.x = 3;
+        state.y = 0;
+        state.anchorTouched = false;
+        state.gravityElapsedNanos = 0;
+        state.holdAvailable = false;
+        return blockCollidesAtSpawn(state.current) ? endGame() : update(null, null);
+    }
+
+    private void restoreCurrentOrientation() {
+        int remaining = Math.floorMod(-state.currentRotations, 4);
+        for (int rotation = 0; rotation < remaining; rotation++) state.current.rotate();
+    }
+
+    private Block nextQueuedBlock() {
+        if (config.mode().hasItems() && state.pendingItems > 0) {
+            state.pendingItems--;
+            return requireFresh(blocks.nextItemBlock());
+        }
+        return requireFresh(blocks.nextBlock(config.difficulty()));
     }
 
     private GameUpdate lockCurrent() {
@@ -237,8 +270,9 @@ public final class GameEngine {
         LockResolution resolution = new LockResolution(turnId, batches,
             AttackRules.fromClearBatches(batches), state.score,
             state.clearedLines, state.level);
-        if (config.mode() == GameMode.ITEM) {
-            state.pendingItems += state.clearedLines / 10 - clearedBefore / 10;
+        if (config.mode().hasItems()) {
+            int interval = config.mode().itemInterval();
+            state.pendingItems += state.clearedLines / interval - clearedBefore / interval;
         }
         state.pendingLock = resolution;
         state.current = null;
@@ -429,11 +463,15 @@ public final class GameEngine {
     }
 
     private boolean queuedBlockCollidesAtSpawn() {
-        for (int row = 0; row < state.next.height(); row++) {
-            for (int column = 0; column < state.next.width(); column++) {
+        return blockCollidesAtSpawn(state.next);
+    }
+
+    private boolean blockCollidesAtSpawn(Block block) {
+        for (int row = 0; row < block.height(); row++) {
+            for (int column = 0; column < block.width(); column++) {
                 int fixedValue = state.fixed[row][column + 3] == null ? 0
                     : state.fixed[row][column + 3].value();
-                if (fixedValue + state.next.getShape(column, row) > 1) return true;
+                if (fixedValue + block.getShape(column, row) > 1) return true;
             }
         }
         return false;
@@ -453,6 +491,7 @@ public final class GameEngine {
         state.x = position[0];
         state.y = position[1];
         state.current.rotate();
+        state.currentRotations = Math.floorMod(state.currentRotations + 1, 4);
     }
 
     private boolean anchorMovementLocked() {

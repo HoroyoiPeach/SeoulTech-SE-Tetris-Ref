@@ -21,9 +21,9 @@ import seoultech.se.tetris.game.MatchDecision;
 import seoultech.se.tetris.game.MatchEndReason;
 import seoultech.se.tetris.game.MatchOutcome;
 
-/** Version 1 match payload: big-endian primitives and named enums inside a single Base64 line. */
+/** Version 2 match payload: big-endian primitives and named enums inside a single Base64 line. */
 public final class BattleMessageCodec {
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final int MAX_ENCODED_LENGTH = 65_536;
     private static final int WIDTH = 10;
     private static final int HEIGHT = 20;
@@ -138,6 +138,8 @@ public final class BattleMessageCodec {
         writeCells(out, board.fixedCells(), WIDTH, HEIGHT);
         writePiece(out, board.current());
         writePiece(out, board.next());
+        writePiece(out, board.held());
+        out.writeBoolean(board.holdAvailable());
         if (board.current() != null) {
             if (board.x() == null || board.y() == null || board.ghostY() == null) {
                 throw new IllegalArgumentException("Missing current piece coordinates");
@@ -165,6 +167,8 @@ public final class BattleMessageCodec {
         var fixed = readCells(in, WIDTH, HEIGHT);
         var current = readPiece(in);
         var next = readPiece(in);
+        var held = readPiece(in);
+        boolean holdAvailable = flag(in);
         Integer x = null, y = null, ghost = null;
         if (current != null) {
             x = range(in.readByte(), -PIECE_LIMIT, WIDTH - 1);
@@ -179,6 +183,7 @@ public final class BattleMessageCodec {
         List<Integer> highlighted = new ArrayList<>(count);
         for (int i = 0; i < count; i++) highlighted.add(range(in.readUnsignedByte(), 0, HEIGHT - 1));
         return new GameSnapshot(WIDTH, HEIGHT, mode, difficulty, phase, paused, fixed, current, next,
+            held, holdAvailable,
             x, y, ghost, score, lines, level, interval, highlighted, readEffect(in));
     }
 

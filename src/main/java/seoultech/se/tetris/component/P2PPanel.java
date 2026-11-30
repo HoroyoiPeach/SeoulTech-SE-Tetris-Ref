@@ -2,11 +2,13 @@ package seoultech.se.tetris.component;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.io.IOException;
@@ -33,6 +35,8 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import seoultech.se.tetris.Difficulty;
 import seoultech.se.tetris.GameMode;
+import seoultech.se.tetris.audio.GameAudio;
+import seoultech.se.tetris.audio.GameAudio.Effect;
 import seoultech.se.tetris.game.BattleMatchSnapshot;
 import seoultech.se.tetris.game.GameCommand;
 import seoultech.se.tetris.network.P2PBattleSession;
@@ -64,6 +68,8 @@ final class P2PPanel extends JPanel {
     private final CardLayout layout = new CardLayout();
     private final JPanel cards = new JPanel(layout);
     private final JPanel match = new JPanel(new BorderLayout(4, 4));
+    private final CardLayout matchFooterLayout = new CardLayout();
+    private final JPanel matchFooter = new JPanel(matchFooterLayout);
     private final JLabel title = label("P2P BATTLE");
     private final JLabel status = label(" ");
     private final JTextField address = new JTextField(18);
@@ -71,6 +77,7 @@ final class P2PPanel extends JPanel {
     private final JTextArea localAddress = new JTextArea(5, 36);
     private final P2PConnectedMenu connectedMenu;
     private final JLabel selectedMode = label(" ");
+    private final JLabel modeRule = label(" ");
     private final JLabel readiness = label(" ");
     private final BattlePlayerView own = new BattlePlayerView("YOU", "own");
     private final BattlePlayerView opponent = new BattlePlayerView("OPPONENT", "opponent");
@@ -91,6 +98,7 @@ final class P2PPanel extends JPanel {
     private boolean externalPageOpen;
     private BiConsumer<String, Runnable> lobbyPageOpener;
     private Consumer<Phase> phaseListener = phase -> {};
+    private GameCommand pendingInputEffect;
     private long addressLookupGeneration;
     private volatile boolean closed;
 
@@ -115,8 +123,8 @@ final class P2PPanel extends JPanel {
         setName("p2pPanel");
         setFocusable(true);
         setFocusTraversalKeysEnabled(false);
-        setBackground(Maincontainer.changeColor(Color.LIGHT_GRAY));
-        setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+        setOpaque(false);
+        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         session = new P2PBattleSession(difficulty, timeLimitSeconds, this::receiveView);
         title.setFont(title.getFont().deriveFont(Font.BOLD, 18f));
         status.setName("p2pStatus");
@@ -134,19 +142,31 @@ final class P2PPanel extends JPanel {
         });
         joinButton = button("JOIN GAME", this::join);
         address.setName("peerAddress");
+        address.setBackground(BattleChrome.panel());
+        address.setForeground(BattleChrome.text());
+        address.setCaretColor(BattleChrome.cyan());
+        address.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(BattleChrome.cyan()),
+            BorderFactory.createEmptyBorder(6, 8, 6, 8)));
         address.addActionListener(event -> joinButton.doClick());
         JButton mainMenuButton = button("MAIN MENU", this::exit);
-        cards.add(centered(rows(hostButton, label("Server IP"), address,
-            joinButton, mainMenuButton)), "setup");
+        mainMenuButton.setName("p2pMainMenuButton");
+        JPanel setupChoices = rows(hostButton, label("Server IP"), address,
+            joinButton, mainMenuButton);
+        setupChoices.setName("p2pSetupChoices");
+        setupChoices.setPreferredSize(new Dimension(260, 230));
+        setupChoices.setMinimumSize(new Dimension(260, 230));
+        cards.add(centered(setupChoices), "setup");
         bindVertical(hostButton, mainMenuButton, address);
         bindVertical(address, hostButton, joinButton);
         bindVertical(joinButton, address, mainMenuButton);
         bindVertical(mainMenuButton, joinButton, hostButton);
+        bind(address, WHEN_FOCUSED, KeyEvent.VK_ESCAPE, this::handleEscape);
         localAddress.setName("hostAddresses");
         localAddress.setEditable(false);
         localAddress.setFocusable(false);
         localAddress.setOpaque(false);
-        localAddress.setForeground(Maincontainer.changeColor(Color.DARK_GRAY));
+        localAddress.setForeground(BattleChrome.text());
         JScrollPane addressScroll = new JScrollPane(localAddress);
         addressScroll.setOpaque(false);
         addressScroll.getViewport().setOpaque(false);
@@ -162,11 +182,16 @@ final class P2PPanel extends JPanel {
         bindVertical(readyButton, backToConnectedMenu, backToConnectedMenu);
         bindVertical(backToConnectedMenu, readyButton, readyButton);
         selectedMode.setName("selectedBattleMode");
-        cards.add(centered(rows(label("BATTLE MODE"), selectedMode, readiness,
-            readyButton, backToConnectedMenu)), "readiness");
+        modeRule.setName("selectedBattleRule");
+        modeRule.setForeground(BattleChrome.muted());
+        JPanel readinessChoices = rows(label("BATTLE MODE"), selectedMode, modeRule, readiness,
+            readyButton, backToConnectedMenu);
+        readinessChoices.setName("p2pReadinessChoices");
+        readinessChoices.setPreferredSize(new Dimension(300, 270));
+        readinessChoices.setMinimumSize(new Dimension(300, 270));
+        cards.add(centered(readinessChoices), "readiness");
 
         result = new P2PResultView(session::acknowledgeResult, session::leave);
-        cards.add(centered(result), "result");
 
         match.setName("p2pMatch");
         match.setFocusable(true);
@@ -186,9 +211,13 @@ final class P2PPanel extends JPanel {
         updateControlSummary();
         actions.add(controls);
         actions.add(leaveMatch);
-        match.add(actions, BorderLayout.SOUTH);
+        matchFooter.setOpaque(false);
+        matchFooter.add(actions, "controls");
+        matchFooter.add(result, "result");
+        match.add(matchFooter, BorderLayout.SOUTH);
         cards.add(match, "match");
         bindGameplayKeys();
+        refreshSemanticColors();
         CompletableFuture.supplyAsync(() -> {
             try { return LastPeerAddress.load(); }
             catch (IOException | IllegalStateException ignored) { return ""; }
@@ -199,7 +228,7 @@ final class P2PPanel extends JPanel {
 
     private static JLabel label(String text) {
         JLabel label = new JLabel(text, JLabel.CENTER);
-        label.setForeground(Maincontainer.changeColor(Color.DARK_GRAY));
+        label.setForeground(BattleChrome.text());
         return label;
     }
 
@@ -219,6 +248,8 @@ final class P2PPanel extends JPanel {
 
     private static JButton button(String caption, Runnable action) {
         JButton button = new JButton(caption);
+        MenuButtons.styleActionButton(button);
+        button.setFocusable(true);
         button.addActionListener(event -> action.run());
         button.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "activate");
         button.getActionMap().put("activate", new AbstractAction() {
@@ -243,11 +274,13 @@ final class P2PPanel extends JPanel {
     private void bindGameplayKeys() {
         bindConfiguredGameplayKeys();
         bind(match, WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, KeyEvent.VK_ENTER, () -> handleKey(KeyEvent.VK_ENTER));
-        bind(this, WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, KeyEvent.VK_ESCAPE, () -> {
-            if (current != null && current.phase() == Phase.SETUP) exit();
-            else if (current != null && current.phase() == Phase.PLAYING) handleKey(KeyEvent.VK_ESCAPE);
-            else session.leave();
-        });
+        bind(this, WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, KeyEvent.VK_ESCAPE, this::handleEscape);
+    }
+
+    private void handleEscape() {
+        if (current == null || current.phase() == Phase.SETUP) exit();
+        else if (current.phase() == Phase.PLAYING) handleKey(KeyEvent.VK_ESCAPE);
+        else session.leave();
     }
 
     private void bindConfiguredGameplayKeys() {
@@ -454,6 +487,7 @@ final class P2PPanel extends JPanel {
                 connectedMenu.render(view.host(), view.mode(), chosenRound == view.round());
                 GameMode shownMode = awaitingModeRound && pendingMode != null ? pendingMode : view.mode();
                 selectedMode.setText(shownMode.displayName().toUpperCase(Locale.ROOT));
+                modeRule.setText(modeRule(shownMode));
                 readiness.setText("Host " + readyState(view.hostReady()) + "   ·   Client " + readyState(view.guestReady()));
                 boolean localReady = view.host() ? view.hostReady() : view.guestReady();
                 readyButton.setEnabled(!awaitingModeRound && chosenRound == view.round()
@@ -463,18 +497,26 @@ final class P2PPanel extends JPanel {
                 showLobbyCard(previous != Phase.LOBBY || selectedNewRound);
             }
             case RESULT -> {
-                title.setText("MATCH RESULT");
                 title.setVisible(true);
+                showMatch(view);
                 result.render(view);
+                var decision = view.match().decision().orElseThrow();
+                own.showOutcome(decision.outcome(), view.host());
+                opponent.showOutcome(decision.outcome(), !view.host());
+                matchFooterLayout.show(matchFooter, "result");
                 if (previous != Phase.RESULT) {
-                    layout.show(cards, "result");
+                    layout.show(cards, "match");
                     result.requestContinueFocus();
                 }
             }
             case PLAYING -> {
                 title.setVisible(true);
                 if (view.match() == null) return;
+                playMatchEffect(previousView, view);
                 showMatch(view);
+                own.showOutcome(null, view.host());
+                opponent.showOutcome(null, !view.host());
+                matchFooterLayout.show(matchFooter, "controls");
                 if (previous != view.phase()) {
                     layout.show(cards, "match");
                     match.requestFocusInWindow();
@@ -493,6 +535,15 @@ final class P2PPanel extends JPanel {
 
     private static String readyState(boolean ready) {
         return ready ? "ready" : "waiting";
+    }
+
+    private static String modeRule(GameMode mode) {
+        return switch (mode) {
+            case ITEM -> "ITEM EVERY 10 LINES";
+            case ITEM_RUSH -> "ITEM EVERY 3 LINES";
+            case TIME_LIMIT -> "SHARED TIME LIMIT";
+            case CLASSIC -> "STANDARD BATTLE";
+        };
     }
 
     private void showMatch(View view) {
@@ -524,7 +575,26 @@ final class P2PPanel extends JPanel {
     }
 
     private void sendVisibleInput(GameCommand command) {
-        if (!current.delayed()) session.input(command, current.round());
+        if (!current.delayed()) {
+            if (command != GameCommand.TOGGLE_PAUSE) pendingInputEffect = command;
+            session.input(command, current.round());
+        }
+    }
+
+    private void playMatchEffect(View previous, View next) {
+        BattleMatchSnapshot currentMatch = next.match();
+        BattleMatchSnapshot previousMatch = previous == null ? null : previous.match();
+        boolean clearedLines = previousMatch != null && previous.phase() == Phase.PLAYING
+            && ownBoard(next, currentMatch).clearedLines() > ownBoard(previous, previousMatch).clearedLines();
+        if (clearedLines) GameAudio.shared().play(Effect.CLEAR);
+        else if (pendingInputEffect != null) {
+            GameAudio.shared().play(pendingInputEffect == GameCommand.HARD_DROP ? Effect.DROP : Effect.MOVE);
+        }
+        pendingInputEffect = null;
+    }
+
+    private static seoultech.se.tetris.game.GameSnapshot ownBoard(View view, BattleMatchSnapshot match) {
+        return view.host() ? match.first() : match.second();
     }
 
     void setLobbyPageOpener(BiConsumer<String, Runnable> opener) {
@@ -549,22 +619,37 @@ final class P2PPanel extends JPanel {
         bindConfiguredGameplayKeys();
         updateControlSummary();
         session.updateMatchSettings(difficulty, timeLimitSeconds);
-        setBackground(Maincontainer.changeColor(Color.LIGHT_GRAY));
-        Color text = Maincontainer.changeColor(Color.DARK_GRAY);
-        title.setForeground(text);
-        status.setForeground(text);
-        connection.setForeground(text);
-        localAddress.setForeground(text);
-        selectedMode.setForeground(text);
-        readiness.setForeground(text);
-        clock.setForeground(text);
-        controls.setForeground(text);
+        refreshSemanticColors();
         connectedMenu.refreshTheme();
         result.refreshTheme();
         own.refreshTheme();
         opponent.refreshTheme();
         revalidate();
         repaint();
+    }
+
+    private void refreshSemanticColors() {
+        title.setForeground(BattleChrome.cyan());
+        status.setForeground(BattleChrome.gold());
+        connection.setForeground(BattleChrome.cyan());
+        localAddress.setForeground(BattleChrome.text());
+        selectedMode.setForeground(BattleChrome.gold());
+        readiness.setForeground(BattleChrome.muted());
+        clock.setForeground(BattleChrome.gold());
+        controls.setForeground(BattleChrome.muted());
+        address.setBackground(BattleChrome.panel());
+        address.setForeground(BattleChrome.text());
+        address.setCaretColor(BattleChrome.cyan());
+        address.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(BattleChrome.cyan()),
+            BorderFactory.createEmptyBorder(6, 8, 6, 8)));
+    }
+
+    @Override protected void paintComponent(Graphics graphics) {
+        Graphics2D copy = (Graphics2D) graphics.create();
+        BattleChrome.paintScreen(copy, getWidth(), getHeight());
+        copy.dispose();
+        super.paintComponent(graphics);
     }
 
     private void updateControlSummary() {

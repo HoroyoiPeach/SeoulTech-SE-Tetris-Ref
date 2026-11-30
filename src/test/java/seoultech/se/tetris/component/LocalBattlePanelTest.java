@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.FontMetrics;
+import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -15,8 +16,10 @@ import java.util.concurrent.atomic.AtomicLong;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import seoultech.se.tetris.Difficulty;
 import seoultech.se.tetris.GameMode;
@@ -24,6 +27,32 @@ import seoultech.se.tetris.attack.AttackRow;
 import seoultech.se.tetris.game.MatchOutcome;
 
 class LocalBattlePanelTest {
+    @ParameterizedTest
+    @EnumSource(CpuLevel.class)
+    void selectedCpuLevelControlsTheOpponentAndSurvivesRematch(CpuLevel level) throws Exception {
+        ExistingFeatureFixture.onEdt(() -> {
+            AtomicLong clock = new AtomicLong();
+            LocalBattlePanel panel = new LocalBattlePanel(Difficulty.NORMAL, 1,
+                GameMode.TIME_LIMIT, () -> {}, clock::get, level);
+            assertEquals(level, panel.cpuLevel());
+            JLabel controls = (JLabel) findNamed(panel, "opponentControls");
+            assertNotNull(controls);
+            assertTrue(controls.getText().contains("CPU  " + level));
+            assertTrue(controls.getText().contains(String.format("%.1f", level.delayMillis() / 1_000.0)
+                + " SEC / ACTION"));
+
+            panel.startMatch();
+            assertTrue(panel.isCpuRunning());
+            clock.set(1_000_000_000L);
+            panel.dispatchKey(KeyEvent.VK_F12);
+            ((JButton) findNamed(panel, "newMatchButton")).doClick();
+            assertEquals(level, panel.cpuLevel());
+            assertTrue(panel.isCpuRunning());
+            panel.stopMatch();
+            return null;
+        });
+    }
+
     @Test
     void remappedEnterEscapeAndTabRemainGameplayKeysBeforeUiShortcuts() throws Exception {
         int[] original = currentKeys();
@@ -127,17 +156,87 @@ class LocalBattlePanelTest {
             assertFalse(panel.isRunning());
             assertEquals(MatchOutcome.DRAW,
                 panel.snapshot().decision().orElseThrow().outcome());
-            JLabel result = (JLabel) findNamed(panel, "matchResult");
-            assertNotNull(result);
-            assertTrue(result.getText().startsWith("DRAW"));
+            assertOutcome(panel, "player1Result", "DRAW");
+            assertOutcome(panel, "player2Result", "DRAW");
+            assertEquals(null, findNamed(panel, "matchResult"),
+                "the result belongs over each board instead of in the header");
 
             JButton newMatch = (JButton) findNamed(panel, "newMatchButton");
             assertNotNull(newMatch);
             newMatch.doClick();
             assertTrue(panel.isRunning());
             assertTrue(panel.snapshot().decision().isEmpty());
+            assertOutcomeHidden(panel, "player1Result");
+            assertOutcomeHidden(panel, "player2Result");
             assertEquals(1, panel.snapshot().remainingSeconds(),
                 "the rematch deadline must start from the current monotonic time");
+            panel.stopMatch();
+            return null;
+        });
+    }
+
+    @Test
+    void eachBoardShowsItsOwnWinOrLoseResultInBothDirections() throws Exception {
+        ExistingFeatureFixture.onEdt(() -> {
+            assertDirectionalOutcome(true);
+            assertDirectionalOutcome(false);
+            return null;
+        });
+    }
+
+    private static void assertDirectionalOutcome(boolean firstWins) {
+        AtomicLong clock = new AtomicLong();
+        LocalBattlePanel panel = new LocalBattlePanel(Difficulty.NORMAL, 1,
+            GameMode.TIME_LIMIT, () -> {}, clock::get);
+        panel.startMatch();
+        int scoringKey = firstWins ? Maincontainer.HARD_DROP
+            : keyFor(LocalBattleKeyBindings.configured(), seoultech.se.tetris.game.GameCommand.HARD_DROP);
+        panel.dispatchKey(scoringKey);
+        clock.set(1_000_000_000L);
+        panel.dispatchKey(KeyEvent.VK_F12);
+
+        assertEquals(firstWins ? MatchOutcome.LOCAL_WIN : MatchOutcome.REMOTE_WIN,
+            panel.snapshot().decision().orElseThrow().outcome());
+        assertOutcome(panel, "player1Result", firstWins ? "WIN" : "LOSE");
+        assertOutcome(panel, "player2Result", firstWins ? "LOSE" : "WIN");
+    }
+
+    private static void assertOutcome(Container root, String name, String expected) {
+        JLabel result = (JLabel) findNamed(root, name);
+        assertNotNull(result, name);
+        assertEquals(expected, result.getText());
+        assertTrue(result.isVisible(), name);
+    }
+
+    private static void assertOutcomeHidden(Container root, String name) {
+        JLabel result = (JLabel) findNamed(root, name);
+        assertNotNull(result, name);
+        assertFalse(result.isVisible(), name);
+    }
+
+    @Test
+    void resultAndRematchKeepBothCpuBattleBoardsInTheSameBounds() throws Exception {
+        AtomicLong clock = new AtomicLong();
+        ExistingFeatureFixture.onEdt(() -> {
+            LocalBattlePanel panel = new LocalBattlePanel(Difficulty.NORMAL, 1,
+                GameMode.TIME_LIMIT, () -> {}, clock::get, true);
+            panel.setSize(1_000, 600);
+            panel.startMatch();
+            layoutTree(panel);
+            Rectangle firstPlaying = boundsIn(panel, "player1Board");
+            Rectangle cpuPlaying = boundsIn(panel, "player2Board");
+
+            clock.set(1_000_000_000L);
+            panel.dispatchKey(KeyEvent.VK_F12);
+            layoutTree(panel);
+            assertEquals(firstPlaying, boundsIn(panel, "player1Board"));
+            assertEquals(cpuPlaying, boundsIn(panel, "player2Board"));
+
+            JButton newMatch = (JButton) findNamed(panel, "newMatchButton");
+            newMatch.doClick();
+            layoutTree(panel);
+            assertEquals(firstPlaying, boundsIn(panel, "player1Board"));
+            assertEquals(cpuPlaying, boundsIn(panel, "player2Board"));
             panel.stopMatch();
             return null;
         });
@@ -225,6 +324,12 @@ class LocalBattlePanelTest {
         assertNotNull(component, name);
         assertTrue(component.getWidth() > 0 && component.getHeight() > 0,
             name + " must have visible layout space");
+    }
+
+    private static Rectangle boundsIn(Container root, String name) {
+        Component component = findNamed(root, name);
+        assertNotNull(component, name);
+        return SwingUtilities.convertRectangle(component.getParent(), component.getBounds(), root);
     }
 
     private static Component findNamed(Component root, String name) {

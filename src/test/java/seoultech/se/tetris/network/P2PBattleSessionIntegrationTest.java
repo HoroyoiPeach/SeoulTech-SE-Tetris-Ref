@@ -99,6 +99,29 @@ class P2PBattleSessionIntegrationTest {
 
             assertEquals(mode, host.match().first().mode());
             assertEquals(mode, guest.match().second().mode());
+            assertNull(host.match().first().held());
+            assertTrue(host.match().first().holdAvailable());
+            String hostCurrent = host.match().first().current().kind();
+            String hostNext = host.match().first().next().kind();
+            host.session.input(GameCommand.HOLD);
+            await("host hold is synchronized to both peers", () ->
+                host.match().first().held() != null && guest.match().first().held() != null
+                    && hostCurrent.equals(host.match().first().held().kind())
+                    && hostNext.equals(host.match().first().current().kind())
+                    && !host.match().first().holdAvailable()
+                    && host.match().equals(guest.match()));
+            var afterHostHold = host.match().first();
+            host.session.input(GameCommand.HOLD);
+            assertEquals(afterHostHold, host.match().first(),
+                "the host cannot hold twice before locking the current piece");
+
+            String guestCurrent = guest.match().second().current().kind();
+            guest.session.input(GameCommand.HOLD);
+            await("guest hold reaches the authoritative host and both displays", () ->
+                host.match().second().held() != null && guest.match().second().held() != null
+                    && guestCurrent.equals(host.match().second().held().kind())
+                    && !guest.match().second().holdAvailable()
+                    && host.match().equals(guest.match()));
             int p1 = host.match().first().x();
             int p2 = host.match().second().x();
             host.session.input(GameCommand.RIGHT);

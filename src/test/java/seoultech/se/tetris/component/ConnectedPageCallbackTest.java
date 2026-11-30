@@ -30,12 +30,18 @@ class ConnectedPageCallbackTest {
         TestMaincontainer owner = owner();
         AtomicInteger returns = new AtomicInteger();
         Settingpanel settings = new Settingpanel(owner, returns::incrementAndGet);
-        for (int i = 0; i < 7; i++) press(settings, KeyEvent.VK_DOWN);
+        assertEquals("On", owner.setting.getSound());
+        for (int i = 0; i < 6; i++) press(settings, KeyEvent.VK_DOWN);
+        press(settings, KeyEvent.VK_ENTER);
+        assertEquals("Off", owner.setting.getSound());
+        press(settings, KeyEvent.VK_DOWN);
+        press(settings, KeyEvent.VK_DOWN);
         press(settings, KeyEvent.VK_ENTER);
 
         assertEquals(1, returns.get());
         assertEquals(0, owner.legacySettingsExits);
         assertEquals(owner.setting.getDifficulty(), owner.new Setting().getDifficulty());
+        assertEquals("Off", owner.new Setting().getSound());
     }
 
     @Test

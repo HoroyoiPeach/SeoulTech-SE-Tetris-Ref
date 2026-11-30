@@ -16,14 +16,16 @@ final class LocalBattleKeyBindings {
         {KeyEvent.VK_S, KeyEvent.VK_F, KeyEvent.VK_K, KeyEvent.VK_N},
         {KeyEvent.VK_A, KeyEvent.VK_J, KeyEvent.VK_Z, KeyEvent.VK_B},
         {KeyEvent.VK_D, KeyEvent.VK_L, KeyEvent.VK_C, KeyEvent.VK_M},
-        {KeyEvent.VK_X, KeyEvent.VK_V, KeyEvent.VK_G, KeyEvent.VK_H}
+        {KeyEvent.VK_X, KeyEvent.VK_V, KeyEvent.VK_G, KeyEvent.VK_H},
+        {KeyEvent.VK_Q, KeyEvent.VK_E, KeyEvent.VK_T, KeyEvent.VK_Y}
     };
     private static final GameCommand[] GAMEPLAY_COMMANDS = {
         GameCommand.ROTATE,
         GameCommand.SOFT_DROP,
         GameCommand.LEFT,
         GameCommand.RIGHT,
-        GameCommand.HARD_DROP
+        GameCommand.HARD_DROP,
+        GameCommand.HOLD
     };
 
     private final Map<Integer, GameCommand> first;
@@ -44,6 +46,7 @@ final class LocalBattleKeyBindings {
         first.put(Maincontainer.LEFT, GameCommand.LEFT);
         first.put(Maincontainer.RIGHT, GameCommand.RIGHT);
         first.put(Maincontainer.HARD_DROP, GameCommand.HARD_DROP);
+        first.put(Maincontainer.HOLD, GameCommand.HOLD);
 
         Set<Integer> reserved = new LinkedHashSet<>(first.keySet());
         reserved.add(Maincontainer.PAUSE);
@@ -105,7 +108,8 @@ final class LocalBattleKeyBindings {
             + "  R " + keyFor(bindings, GameCommand.RIGHT)
             + "  D " + keyFor(bindings, GameCommand.SOFT_DROP)
             + "  TURN " + keyFor(bindings, GameCommand.ROTATE)
-            + "  DROP " + keyFor(bindings, GameCommand.HARD_DROP);
+            + "  DROP " + keyFor(bindings, GameCommand.HARD_DROP)
+            + "  HOLD " + keyFor(bindings, GameCommand.HOLD);
     }
 
     private static String keyFor(Map<Integer, GameCommand> bindings, GameCommand command) {

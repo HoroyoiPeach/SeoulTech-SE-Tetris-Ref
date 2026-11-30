@@ -35,7 +35,9 @@ class P2PResultViewTest {
 
         result.render(new View(Phase.RESULT, 1, true, GameMode.CLASSIC, false, false,
             finished.snapshot(), false, false, ""));
-        assertEquals("YOU WIN", text(result, "matchOutcome"));
+        assertEquals("YOU " + finished.snapshot().decision().orElseThrow().localScore()
+            + "   ·   OPPONENT " + finished.snapshot().decision().orElseThrow().remoteScore(),
+            text(result, "matchResultScore"));
         assertEquals("Review the result, then continue", text(result, "matchResultReadiness"));
         AbstractButton button = button(result, "resultContinueButton");
         assertTrue(button.isEnabled());
@@ -52,7 +54,6 @@ class P2PResultViewTest {
 
         result.render(new View(Phase.RESULT, 1, false, GameMode.CLASSIC, true, false,
             finished.snapshot(), false, false, ""));
-        assertEquals("YOU LOSE", text(result, "matchOutcome"));
         assertEquals("Opponent is ready", text(result, "matchResultReadiness"));
         assertTrue(button.isEnabled());
 
@@ -71,16 +72,29 @@ class P2PResultViewTest {
     }
 
     private static String text(P2PResultView view, String name) {
-        for (Component child : view.getComponents()) {
-            if (child instanceof JLabel label && name.equals(label.getName())) return label.getText();
-        }
+        JLabel label = find(view, JLabel.class, child -> name.equals(child.getName()));
+        if (label != null) return label.getText();
         throw new AssertionError("Missing label " + name);
     }
 
     private static AbstractButton button(P2PResultView view, String name) {
-        for (Component child : view.getComponents()) {
-            if (child instanceof AbstractButton button && name.equals(button.getName())) return button;
-        }
+        AbstractButton button = find(view, AbstractButton.class, child -> name.equals(child.getName()));
+        if (button != null) return button;
         throw new AssertionError("Missing button " + name);
+    }
+
+    private static <T extends Component> T find(Component root, Class<T> type,
+            java.util.function.Predicate<T> match) {
+        if (type.isInstance(root)) {
+            T found = type.cast(root);
+            if (match.test(found)) return found;
+        }
+        if (root instanceof java.awt.Container container) {
+            for (Component child : container.getComponents()) {
+                T found = find(child, type, match);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 }

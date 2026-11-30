@@ -14,6 +14,9 @@ final class GameState {
     final AttackQueue pendingAttacks = new AttackQueue(WIDTH);
     Block current;
     Block next;
+    Block held;
+    int currentRotations;
+    boolean holdAvailable = true;
     int x = 3;
     int y;
     int score;

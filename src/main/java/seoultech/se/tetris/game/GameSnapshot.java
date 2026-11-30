@@ -18,6 +18,8 @@ public record GameSnapshot(
         List<List<Cell>> fixedCells,
         Piece current,
         Piece next,
+        Piece held,
+        boolean holdAvailable,
         Integer x,
         Integer y,
         Integer ghostY,
@@ -34,6 +36,16 @@ public record GameSnapshot(
         Objects.requireNonNull(phase, "phase");
         fixedCells = immutableMatrix(fixedCells);
         highlightedRows = List.copyOf(highlightedRows);
+    }
+
+    /** Source compatibility for callers that predate the optional hold slot. */
+    public GameSnapshot(int width, int height, GameMode mode, Difficulty difficulty,
+            GamePhase phase, boolean paused, List<List<Cell>> fixedCells, Piece current,
+            Piece next, Integer x, Integer y, Integer ghostY, int score, int clearedLines,
+            int level, long dropIntervalNanos, List<Integer> highlightedRows, Effect effect) {
+        this(width, height, mode, difficulty, phase, paused, fixedCells, current, next,
+            null, phase == GamePhase.ACTIVE && current != null, x, y, ghostY, score,
+            clearedLines, level, dropIntervalNanos, highlightedRows, effect);
     }
 
     private static <T> List<List<T>> immutableMatrix(List<List<T>> source) {
