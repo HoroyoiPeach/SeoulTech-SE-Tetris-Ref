@@ -4,7 +4,7 @@
 
 ## 공개 버전과 최신 증빙
 
-소스 기준은 `372c0c2`이고 공개 실행 파일은 [v0.2.0](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/releases/tag/v0.2.0)이다. [최신 Windows CI](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/actions/runs/46420014660)는 JUnit 259개 통과와 LINE 4,151/4,687(88.56%)을 기록했다. 같은 실행의 macOS 작업은 취소됐다. [팀 커버리지 문서](evidence/req3-code-coverage/req3-code-coverage.md)는 별도 집계인 4,151/4,688(88.55%)을 기록한다.
+아래 증빙의 소스 기준은 `372c0c2`이고 당시 공개 실행 파일은 [v0.2.0](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/releases/tag/v0.2.0)이다. [최신 Windows CI](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/actions/runs/46420014660)는 JUnit 259개 통과와 LINE 4,151/4,687(88.56%)을 기록했다. 같은 실행의 macOS 작업은 취소됐다. [팀 커버리지 문서](evidence/req3-code-coverage/req3-code-coverage.md)는 별도 집계인 4,151/4,688(88.55%)을 기록한다.
 
 [정상 접속](evidence/req3-p2p-connection/Normal%20P2P%20connection.mp4) · [네트워크 예외](evidence/req3-p2p-connection/Network%20exception%20P2P%20connection.mp4) · [시연 가이드 ZIP](final-evaluation-guide.zip)
 

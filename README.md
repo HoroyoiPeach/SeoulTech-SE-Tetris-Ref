@@ -4,9 +4,9 @@ Java Swing으로 만든 테트리스다. 혼자서는 일반·아이템 모드�
 
 ## 평가용 앱 실행
 
-Windows와 macOS 실행 파일은 [공개 릴리스 v0.2.0](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/releases/tag/v0.2.0)에서 받는다. 압축을 풀고 운영체제에 맞는 실행 파일을 연다. macOS 앱은 임시 서명 상태라 첫 실행 시 Gatekeeper가 차단할 수 있다.
+Windows와 macOS 실행 파일은 [최종 릴리스 v1.0.0](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/releases/tag/v1.0.0)에서 받는다. 압축을 풀고 운영체제에 맞는 실행 파일을 연다. macOS 앱은 임시 서명 상태라 첫 실행 시 Gatekeeper가 차단할 수 있다.
 
-소스에서 직접 실행하려면 JDK 21로 저장소 루트에서 `./gradlew run`을 실행한다. Apple Silicon Mac에서 `./gradlew packageRelease`를 실행하면 `build/distributions/seoultech-tetris-0.1.0-macos-aarch64.zip`과 SHA-256 파일이 생긴다.
+소스에서 직접 실행하려면 JDK 21로 저장소 루트에서 `./gradlew run`을 실행한다. Apple Silicon Mac에서 `./gradlew packageRelease`를 실행하면 `build/distributions/seoultech-tetris-1.0.0-macos-aarch64.zip`과 SHA-256 파일이 생긴다.
 
 | 플레이 방식 | 시작 메뉴에서 할 일 | 확인할 동작 |
 |---|---|---|

@@ -1,6 +1,6 @@
 import java.security.MessageDigest
 
-def releaseVersion = '0.1.0'
+def releaseVersion = '1.0.0'
 def applicationName = 'SeoulTech Tetris'
 def osName = System.getProperty('os.name').toLowerCase(Locale.ROOT)
 def isWindows = osName.contains('win')

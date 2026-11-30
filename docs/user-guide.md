@@ -4,7 +4,7 @@
 
 ## 1. 실행 파일 준비
 
-[공개 릴리스 v0.2.0](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/releases/tag/v0.2.0)에서 각 PC의 OS에 맞는 ZIP을 받는다. Java 21 런타임이 포함되어 있다.
+[최종 릴리스 v1.0.0](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/releases/tag/v1.0.0)에서 각 PC의 OS에 맞는 ZIP을 받는다. Java 21 런타임이 포함되어 있다.
 
 1. ZIP 전체를 풀고 실행 파일을 연다. macOS 공개 앱은 임시 서명 상태로 Gatekeeper 검사에서 거부되어 기본 설정에서 첫 실행이 차단될 수 있다.
 2. 두 PC에는 같은 릴리스의 패키지를 사용하고 시작 메뉴에서 `P2P BATTLE`을 선택한다.
