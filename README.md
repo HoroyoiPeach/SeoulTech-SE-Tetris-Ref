@@ -4,9 +4,7 @@ Java Swing으로 만든 테트리스다. 혼자서는 일반·아이템 모드�
 
 ## 평가용 앱 실행
 
-평가 환경은 **macOS 26 이상 · Apple Silicon**이다. 현재 검토용 앱은 로컬에서 실행됐지만 다운로드한 앱에 적용되는 macOS 배포 검사는 공증 티켓 누락으로 거부됐다. 공개 제출 전 확인 항목은 [최종 인수 기록](docs/final-acceptance.md)에 있다.
-
-공개용 후보 묶음은 압축을 풀고 `app/` 안의 실행용 ZIP을 한 번 더 푼 다음 `SeoulTech Tetris.app`을 더블클릭한다. 실행용 ZIP만 받았다면 그 파일만 풀면 된다. 앱에 Java 21이 들어 있다. 두 PC는 같은 커밋에서 빌드한 각 운영체제용 앱을 사용한다.
+Windows와 macOS 실행 파일은 [공개 릴리스 v0.2.0](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/releases/tag/v0.2.0)에서 받는다. 압축을 풀고 운영체제에 맞는 실행 파일을 연다. macOS 앱은 임시 서명 상태라 첫 실행 시 Gatekeeper가 차단할 수 있다.
 
 소스에서 직접 실행하려면 JDK 21로 저장소 루트에서 `./gradlew run`을 실행한다. Apple Silicon Mac에서 `./gradlew packageRelease`를 실행하면 `build/distributions/seoultech-tetris-0.1.0-macos-aarch64.zip`과 SHA-256 파일이 생긴다.
 
@@ -16,9 +14,11 @@ Java Swing으로 만든 테트리스다. 혼자서는 일반·아이템 모드�
 | 로컬 2인 | `LOCAL BATTLE` → 모드 선택 | 왼쪽 1P는 방향키·Space, 오른쪽 2P는 WASD·X로 조작한다. 승패 표시 후 `NEW MATCH`로 재대전한다. |
 | 두 PC 대전 | 양쪽에서 `P2P BATTLE` → 한쪽은 `HOST GAME`, 상대는 표시된 IP로 `JOIN GAME` | 연결된 `TETRIS` 메뉴에서 호스트가 모드를 고르고 둘 다 `START`를 누른다. 각자 왼쪽이 자기 보드다. 승패와 점수를 확인하고 둘 다 `CONTINUE`를 누르면 같은 연결에서 재대전할 수 있다. |
 
-첫 실행의 기본 키 기준이다. `MENU`에서 키·난이도·화면 크기·색상을 바꿀 수 있다. IP 입력과 연결 복구는 [사용자 안내서](docs/user-guide.md#두-pc에서-p2p-대전)를 참고한다.
+첫 실행의 기본 키 기준이다. `OPTIONS`에서 키·난이도·화면 크기·색상을 바꿀 수 있다. IP 입력과 연결 복구는 [사용자 안내서](docs/user-guide.md#두-pc에서-p2p-대전)를 참고한다.
 
 ## 요구사항과 검증 자료
+
+[발표 가이드 ZIP](docs/final-evaluation-guide.zip)을 풀고 `index.html`을 열면 해당 코드 줄, Windows CI 원본, 두 P2P 영상으로 이동할 수 있다.
 
 | 확인할 내용 | 문서 |
 |---|---|
