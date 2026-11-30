@@ -54,6 +54,7 @@ public final class GameController {
     void start() {
         if (started || stopped) return;
         gamepanel.audio().startEffects();
+        gamepanel.audio().play(Effect.START);
         started = true;
         if (matchClock != null) matchClock.start();
         lastAdvanceNanos = clock.getAsLong();
@@ -64,6 +65,7 @@ public final class GameController {
         if (stopped) return;
         stopped = true;
         cancelTimer();
+        gamepanel.audio().stopEffects();
         consume(engine.stop(), false);
     }
 

@@ -4,6 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Proxy;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntConsumer;
+import javax.sound.sampled.SourceDataLine;
 import org.junit.jupiter.api.Test;
 
 class GameAudioTest {
@@ -52,6 +61,105 @@ class GameAudioTest {
             audio.play(GameAudio.Effect.CLEAR);
             audio.setEnabled(false);
             assertFalse(audio.isEnabled());
+        }
+    }
+
+    @Test
+    void reopeningSoundDiscardsAnEffectStillOpeningItsDevice() {
+        var opening = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var played = new CountDownLatch(1);
+        var opens = new AtomicInteger();
+        var staleWrites = new AtomicInteger();
+        var lengths = new CopyOnWriteArrayList<Integer>();
+        try (GameAudio audio = new GameAudio(false, () -> {
+            if (opens.incrementAndGet() == 1) {
+                opening.countDown();
+                await(resume);
+                return recordingLine(bytes -> staleWrites.incrementAndGet());
+            }
+            return recordingLine(bytes -> {
+                lengths.add(bytes);
+                played.countDown();
+            });
+        })) {
+            audio.setEnabled(true);
+            audio.startEffects();
+            audio.play(GameAudio.Effect.DROP);
+            try {
+                await(opening);
+                audio.setEnabled(false);
+                audio.setEnabled(true);
+                audio.play(GameAudio.Effect.CLEAR);
+            } finally {
+                resume.countDown();
+            }
+            await(played);
+            assertEquals(0, staleWrites.get());
+            assertEquals(List.of(GameAudio.effectBytes(GameAudio.Effect.CLEAR).length), lengths);
+        }
+    }
+
+    @Test
+    void nextRoundPlaysEvenWhenThePreviousResultOutputIsInterrupted() {
+        var finishing = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var started = new CountDownLatch(1);
+        var opens = new AtomicInteger();
+        var lengths = new CopyOnWriteArrayList<Integer>();
+        try (GameAudio audio = new GameAudio(false, () -> {
+            boolean resultLine = opens.incrementAndGet() == 1;
+            return recordingLine(bytes -> {
+                lengths.add(bytes);
+                if (resultLine) {
+                    finishing.countDown();
+                    await(resume);
+                    throw new IllegalStateException("previous round output closed");
+                }
+                started.countDown();
+            });
+        })) {
+            audio.setEnabled(true);
+            audio.startEffects();
+            audio.finishEffects();
+            try {
+                await(finishing);
+                assertFalse(audio.areEffectsActive());
+                audio.play(GameAudio.Effect.MOVE);
+                audio.startEffects();
+                audio.play(GameAudio.Effect.START);
+            } finally {
+                resume.countDown();
+            }
+            await(started);
+            assertTrue(audio.areEffectsActive());
+            assertEquals(List.of(GameAudio.effectBytes(GameAudio.Effect.GAME_OVER).length,
+                GameAudio.effectBytes(GameAudio.Effect.START).length), lengths);
+        }
+    }
+
+    private static SourceDataLine recordingLine(IntConsumer onWrite) {
+        var open = new AtomicBoolean(true);
+        return (SourceDataLine) Proxy.newProxyInstance(GameAudioTest.class.getClassLoader(),
+            new Class<?>[] {SourceDataLine.class}, (proxy, method, args) -> switch (method.getName()) {
+                case "isOpen" -> open.get();
+                case "start" -> null;
+                case "close" -> { open.set(false); yield null; }
+                case "write" -> {
+                    int bytes = (int) args[2];
+                    onWrite.accept(bytes);
+                    yield bytes;
+                }
+                default -> throw new AssertionError(method);
+            });
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            assertTrue(latch.await(5, TimeUnit.SECONDS), "timed out waiting for audio worker");
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(failure);
         }
     }
 }

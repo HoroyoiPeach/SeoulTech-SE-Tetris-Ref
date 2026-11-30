@@ -2,6 +2,7 @@ package seoultech.se.tetris.audio;
 
 import java.awt.GraphicsEnvironment;
 import java.util.Objects;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -48,11 +49,13 @@ public final class GameAudio implements AutoCloseable {
     private final AtomicBoolean available = new AtomicBoolean(!GraphicsEnvironment.isHeadless());
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean effectsActive = new AtomicBoolean(true);
-    private final AtomicBoolean effectPlaying = new AtomicBoolean();
-    private final AtomicLong effectsGeneration = new AtomicLong();
+    private boolean effectPlaying;
+    private volatile long effectsGeneration;
+    private final AtomicLong musicGeneration = new AtomicLong();
     private final ExecutorService effects = Executors.newSingleThreadExecutor(runnable ->
         Thread.ofPlatform().daemon().name("tetris-effects").unstarted(runnable));
     private final Thread musicThread;
+    private final Callable<SourceDataLine> openEffectLine;
     private volatile SourceDataLine effectLine;
     private volatile SourceDataLine musicLine;
 
@@ -61,52 +64,65 @@ public final class GameAudio implements AutoCloseable {
     }
 
     GameAudio(boolean audioAvailable) {
-        available.set(audioAvailable);
+        this(audioAvailable, audioAvailable ? GameAudio::openLine : null);
+    }
+
+    GameAudio(boolean startMusic, Callable<SourceDataLine> openEffectLine) {
+        this.openEffectLine = openEffectLine;
+        available.set(openEffectLine != null);
         musicThread = Thread.ofPlatform().daemon().name("tetris-music").unstarted(this::musicLoop);
-        if (available.get()) musicThread.start();
+        if (startMusic) musicThread.start();
     }
 
     public static GameAudio shared() { return INSTANCE; }
     public boolean isEnabled() { return enabled.get(); }
     boolean areEffectsActive() { return effectsActive.get(); }
 
-    public void startEffects() {
+    public synchronized void startEffects() {
+        invalidateEffects();
         effectsActive.set(true);
     }
 
-    public void stopEffects() {
+    public synchronized void stopEffects() {
         effectsActive.set(false);
-        effectsGeneration.incrementAndGet();
-        closeLine(effectLine);
-        effectLine = null;
-        effectPlaying.set(false);
+        invalidateEffects();
     }
 
-    public void setEnabled(boolean value) {
-        enabled.set(value);
-        if (value && musicThread.isAlive()) {
-            musicThread.interrupt();
-        } else if (!value) {
-            closeLine(effectLine);
-            effectLine = null;
+    /** End the round and play only its one-off result cue. */
+    public synchronized void finishEffects() {
+        stopEffects();
+        enqueueEffect(Effect.GAME_OVER);
+    }
+
+    public synchronized void setEnabled(boolean value) {
+        if (enabled.getAndSet(value) == value) return;
+        if (value) {
+            if (musicThread.isAlive()) musicThread.interrupt();
+        } else {
+            invalidateEffects();
+            musicGeneration.incrementAndGet();
             closeLine(musicLine);
             musicLine = null;
-            effectPlaying.set(false);
         }
     }
 
-    public void play(Effect effect) {
+    public synchronized void play(Effect effect) {
         Objects.requireNonNull(effect, "effect");
-        if (!enabled.get() || !effectsActive.get() || !available.get() || closed.get()
-                || !effectPlaying.compareAndSet(false, true)) return;
-        long generation = effectsGeneration.get();
-        effects.submit(() -> {
+        if (effectsActive.get()) enqueueEffect(effect);
+    }
+
+    private void enqueueEffect(Effect effect) {
+        if (!enabled.get() || !available.get() || closed.get() || effectPlaying) return;
+        effectPlaying = true;
+        long generation = effectsGeneration;
+        effects.execute(() -> {
             try {
-                if (effectsActive.get() && generation == effectsGeneration.get()) {
-                    playBytes(effectBytes(effect), generation);
+                playBytes(effectBytes(effect), generation);
+            } finally {
+                synchronized (this) {
+                    if (generation == effectsGeneration) effectPlaying = false;
                 }
             }
-            finally { effectPlaying.set(false); }
         });
     }
 
@@ -123,9 +139,13 @@ public final class GameAudio implements AutoCloseable {
     private void musicLoop() {
         while (!closed.get()) {
             if (!enabled.get() || !available.get()) { sleep(150); continue; }
+            long generation = musicGeneration.get();
             try (SourceDataLine line = openLine()) {
-                musicLine = line;
-                line.start();
+                synchronized (this) {
+                    if (!enabled.get() || closed.get() || generation != musicGeneration.get()) continue;
+                    musicLine = line;
+                    line.start();
+                }
                 for (int offset = 0; offset < MUSIC.length && enabled.get() && !closed.get();) {
                     int length = Math.min(4_096, MUSIC.length - offset);
                     line.write(MUSIC, offset, length);
@@ -134,7 +154,11 @@ public final class GameAudio implements AutoCloseable {
                 if (enabled.get()) line.drain();
                 else line.flush();
             } catch (Exception ignored) {
-                if (enabled.get() && !closed.get()) available.set(false);
+                synchronized (this) {
+                    if (enabled.get() && !closed.get() && generation == musicGeneration.get()) {
+                        available.set(false);
+                    }
+                }
             } finally {
                 musicLine = null;
             }
@@ -184,24 +208,42 @@ public final class GameAudio implements AutoCloseable {
     }
 
     private void playBytes(byte[] bytes, long generation) {
+        if (!canOutput(generation)) return;
         try {
-            if (!effectsActive.get() || generation != effectsGeneration.get()) return;
             SourceDataLine line = effectLine;
             if (line == null || !line.isOpen()) {
-                line = openLine();
-                effectLine = line;
-                if (!effectsActive.get() || generation != effectsGeneration.get()) {
-                    closeLine(line);
-                    return;
+                line = openEffectLine.call();
+                synchronized (this) {
+                    if (!canOutput(generation)) {
+                        closeLine(line);
+                        return;
+                    }
+                    effectLine = line;
+                    line.start();
                 }
-                line.start();
             }
-            line.write(bytes, 0, bytes.length);
+            // A concurrent mute or exit closes this line, including any buffered audio.
+            if (canOutput(generation)) line.write(bytes, 0, bytes.length);
         } catch (Exception ignored) {
-            if (enabled.get() && !closed.get()) available.set(false);
-            closeLine(effectLine);
-            effectLine = null;
+            synchronized (this) {
+                if (canOutput(generation)) {
+                    available.set(false);
+                    closeLine(effectLine);
+                    effectLine = null;
+                }
+            }
         }
+    }
+
+    private boolean canOutput(long generation) {
+        return enabled.get() && !closed.get() && generation == effectsGeneration;
+    }
+
+    private void invalidateEffects() {
+        effectsGeneration++;
+        closeLine(effectLine);
+        effectLine = null;
+        effectPlaying = false;
     }
 
     private static SourceDataLine openLine() throws Exception {
@@ -254,11 +296,11 @@ public final class GameAudio implements AutoCloseable {
         catch (InterruptedException ignored) { /* re-check state */ }
     }
 
-    @Override public void close() {
+    @Override public synchronized void close() {
         closed.set(true);
+        stopEffects();
         if (musicThread.isAlive()) musicThread.interrupt();
         effects.shutdownNow();
-        closeLine(effectLine);
         closeLine(musicLine);
     }
 

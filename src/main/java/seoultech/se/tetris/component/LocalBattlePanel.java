@@ -179,6 +179,7 @@ public final class LocalBattlePanel extends JPanel {
     public void startMatch() {
         if (running || match.snapshot().stopped()) return;
         audio.startEffects();
+        audio.play(Effect.START);
         running = true;
         lastAdvanceNanos = nanoTime.getAsLong();
         consume(match.start());
@@ -191,6 +192,7 @@ public final class LocalBattlePanel extends JPanel {
         running = false;
         if (cpu != null) cpu.stop();
         cancelTimer();
+        audio.stopEffects();
         publish(match.stop().snapshot());
     }
 

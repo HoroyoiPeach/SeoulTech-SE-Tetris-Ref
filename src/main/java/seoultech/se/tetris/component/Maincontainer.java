@@ -71,8 +71,6 @@ public class Maincontainer extends JFrame{
     }
 
     protected void exitStartEnterGame(String gameMode) { // 시작화면에서 시작 버튼을 눌러 게임화면으로 들어감을 알리는 메소드
-        audio().startEffects();
-        audio().play(Effect.START);
         gamePanel = new Gamepanel(this, gameMode); // Gamepanel 객체 생성 및 container 객체 넘겨주기
         mainPanel.add(gamePanel, "GameScreen"); // mainPanel에 gamePanel 추가
         mainPanel.remove(startPanel); // 게임 화면으로 전환하면서 시작 화면을 루트 패널에서 제거한다.
@@ -164,8 +162,14 @@ public class Maincontainer extends JFrame{
     }
 
     private void handleP2PPhase(P2PBattleSession.Phase phase) {
-        if (phase == P2PBattleSession.Phase.PLAYING) audio().play(Effect.START);
-        if (phase == P2PBattleSession.Phase.RESULT) audio().play(Effect.GAME_OVER);
+        if (phase == P2PBattleSession.Phase.PLAYING) {
+            audio().startEffects();
+            audio().play(Effect.START);
+        } else if (phase == P2PBattleSession.Phase.RESULT) {
+            audio().finishEffects();
+        } else if (phase == P2PBattleSession.Phase.SETUP) {
+            audio().stopEffects();
+        }
         sizeWindowForGame(phase == P2PBattleSession.Phase.PLAYING);
         if (phase != P2PBattleSession.Phase.SETUP || !p2pSubpageVisible) return;
         p2pSubpageVisible = false;
@@ -196,8 +200,6 @@ public class Maincontainer extends JFrame{
 
     private void enterBattle(GameMode mode, boolean computerOpponent) {
         sizeWindowForGame(true);
-        audio().startEffects();
-        audio().play(Effect.START);
         localBattlePanel = new LocalBattlePanel(this, mode, this::returnFromLocalBattle, computerOpponent);
         showBattleCard(localBattlePanel, "LocalBattle");
         localBattlePanel.startMatch();
