@@ -53,6 +53,7 @@ public final class GameController {
 
     void start() {
         if (started || stopped) return;
+        gamepanel.audio().startEffects();
         started = true;
         if (matchClock != null) matchClock.start();
         lastAdvanceNanos = clock.getAsLong();
@@ -175,7 +176,7 @@ public final class GameController {
         publish(displayed.snapshot());
         if (displayed.gameEnd().isPresent() && !gameOverPublished) {
             gameOverPublished = true;
-            gamepanel.audio().play(Effect.GAME_OVER);
+            gamepanel.audio().stopEffects();
             cancelTimer();
             battleEvents.localTopOut(displayed.snapshot().score());
             gamepanel.gameOver();
@@ -227,7 +228,7 @@ public final class GameController {
         cancelTimer();
         GameUpdate stoppedUpdate = engine.stop();
         publish(stoppedUpdate.snapshot());
-        gamepanel.audio().play(Effect.GAME_OVER);
+        gamepanel.audio().stopEffects();
         battleEvents.timeExpired(stoppedUpdate.snapshot().score());
         gamepanel.gameOver("Time Up");
         return true;

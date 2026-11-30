@@ -124,7 +124,9 @@ public class Settingpanel extends JPanel{
             soundOption = new OptionButton("Sound: ", maincontainer.setting.getSound()) {
                 @Override
                 protected void isPressed() {
-                    option.setText(maincontainer.setting.nextSound());
+                    String sound = maincontainer.setting.nextSound();
+                    option.setText(sound);
+                    maincontainer.audio().setEnabled("On".equals(sound));
                 }
             };
             menu.add(settingPanel, soundOption);
@@ -138,6 +140,7 @@ public class Settingpanel extends JPanel{
                     difficultyOption.option.setText(maincontainer.setting.getDifficulty());
                     timeLimitOption.option.setText(maincontainer.setting.getTimeLimitSeconds());
                     soundOption.option.setText(maincontainer.setting.getSound());
+                    maincontainer.audio().setEnabled("On".equals(maincontainer.setting.getSound()));
                     Settingpanel.this.revalidate();
                     Settingpanel.this.repaint();
                 }

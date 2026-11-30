@@ -44,7 +44,14 @@ class GameAudioTest {
             audio.play(GameAudio.Effect.START);
             audio.setEnabled(true);
             assertTrue(audio.isEnabled());
+            audio.stopEffects();
+            assertTrue(audio.isEnabled(), "stopping effects must leave music and the sound preference enabled");
+            assertFalse(audio.areEffectsActive());
+            audio.startEffects();
+            assertTrue(audio.areEffectsActive());
             audio.play(GameAudio.Effect.CLEAR);
+            audio.setEnabled(false);
+            assertFalse(audio.isEnabled());
         }
     }
 }

@@ -71,6 +71,7 @@ public class Maincontainer extends JFrame{
     }
 
     protected void exitStartEnterGame(String gameMode) { // 시작화면에서 시작 버튼을 눌러 게임화면으로 들어감을 알리는 메소드
+        audio().startEffects();
         audio().play(Effect.START);
         gamePanel = new Gamepanel(this, gameMode); // Gamepanel 객체 생성 및 container 객체 넘겨주기
         mainPanel.add(gamePanel, "GameScreen"); // mainPanel에 gamePanel 추가
@@ -195,6 +196,7 @@ public class Maincontainer extends JFrame{
 
     private void enterBattle(GameMode mode, boolean computerOpponent) {
         sizeWindowForGame(true);
+        audio().startEffects();
         audio().play(Effect.START);
         localBattlePanel = new LocalBattlePanel(this, mode, this::returnFromLocalBattle, computerOpponent);
         showBattleCard(localBattlePanel, "LocalBattle");

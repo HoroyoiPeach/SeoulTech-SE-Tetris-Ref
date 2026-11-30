@@ -50,11 +50,21 @@ final class CpuOpponent {
     void tick() {
         if (!enabled) return;
         GameSnapshot current = snapshot.get();
+        if (current.phase() == GamePhase.GAME_OVER || current.phase() == GamePhase.STOPPED) {
+            stop();
+            return;
+        }
         if (current.phase() != GamePhase.ACTIVE || current.paused() || current.current() == null) {
             return;
         }
         List<GameCommand> latest = plan(current);
-        if (!latest.isEmpty()) command.accept(latest.getFirst());
+        if (!latest.isEmpty()) {
+            command.accept(latest.getFirst());
+            GamePhase phaseAfterCommand = snapshot.get().phase();
+            if (phaseAfterCommand == GamePhase.GAME_OVER || phaseAfterCommand == GamePhase.STOPPED) {
+                stop();
+            }
+        }
     }
 
     static List<GameCommand> plan(GameSnapshot snapshot) {

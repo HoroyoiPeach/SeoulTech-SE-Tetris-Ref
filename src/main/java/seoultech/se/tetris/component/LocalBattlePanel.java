@@ -178,6 +178,7 @@ public final class LocalBattlePanel extends JPanel {
 
     public void startMatch() {
         if (running || match.snapshot().stopped()) return;
+        audio.startEffects();
         running = true;
         lastAdvanceNanos = nanoTime.getAsLong();
         consume(match.start());
@@ -254,7 +255,7 @@ public final class LocalBattlePanel extends JPanel {
         if (!running) return;
         BattleMatchUpdate update = match.handle(PlayerSide.SECOND, command);
         boolean majorEffectPlayed = consume(update);
-        playCommandResult(command, majorEffectPlayed);
+        if (running) playCommandResult(command, majorEffectPlayed);
     }
 
     private void restartMatch() {
@@ -300,24 +301,28 @@ public final class LocalBattlePanel extends JPanel {
     private boolean consume(BattleMatchUpdate update) {
         boolean clearedLines = update.snapshot().first().clearedLines() > publishedFirstLines
             || update.snapshot().second().clearedLines() > publishedSecondLines;
-        publish(update.snapshot());
         if (update.snapshot().decision().isPresent() || update.snapshot().stopped()) {
-            if (!resultSoundPlayed && update.snapshot().decision().isPresent()) {
-                resultSoundPlayed = true;
-                audio.play(Effect.GAME_OVER);
-            }
             running = false;
             if (cpu != null) cpu.stop();
             cancelTimer();
+            publish(update.snapshot());
+            if (!resultSoundPlayed && update.snapshot().decision().isPresent()) {
+                resultSoundPlayed = true;
+                audio.stopEffects();
+            }
             return update.snapshot().decision().isPresent();
         }
+        publish(update.snapshot());
         if (clearedLines) audio.play(Effect.CLEAR);
         schedule(update.nextWakeupNanos());
         return clearedLines;
     }
 
     private void playCommandResult(GameCommand command, boolean majorEffectPlayed) {
-        if (!majorEffectPlayed) audio.play(command == GameCommand.HARD_DROP ? Effect.DROP : Effect.MOVE);
+        if (running && match.snapshot().decision().isEmpty() && !match.snapshot().stopped()
+                && !majorEffectPlayed) {
+            audio.play(command == GameCommand.HARD_DROP ? Effect.DROP : Effect.MOVE);
+        }
     }
 
     private void publish(BattleMatchSnapshot snapshot) {

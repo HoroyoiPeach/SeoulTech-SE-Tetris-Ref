@@ -9,6 +9,7 @@ import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import seoultech.se.tetris.Difficulty;
 import seoultech.se.tetris.GameMode;
@@ -126,6 +127,46 @@ class CpuOpponentTest {
     }
 
     @Test
+    void terminalSnapshotStopsTheCpuTimer() {
+        GameSnapshot active = snapshot(new boolean[20][10], piece("O", "##", "##"),
+            null, 3, 0, false);
+        GameSnapshot ended = new GameSnapshot(active.width(), active.height(), active.mode(),
+            active.difficulty(), GamePhase.GAME_OVER, false, active.fixedCells(), null, active.next(),
+            active.held(), false, null, null, null, active.score(), active.clearedLines(),
+            active.level(), active.dropIntervalNanos(), active.highlightedRows(), active.effect());
+        CpuOpponent cpu = new CpuOpponent(() -> ended, ignored -> {}, CpuOpponent.DEFAULT_DELAY_MILLIS);
+
+        cpu.start();
+        cpu.tick();
+
+        assertFalse(cpu.isRunning());
+    }
+
+    @Test
+    void commandThatEndsTheGameStopsTheCpuBeforeAnotherTimerTick() {
+        GameSnapshot active = snapshot(new boolean[20][10], piece("O", "##", "##"),
+            null, 3, 0, false);
+        GameSnapshot ended = new GameSnapshot(active.width(), active.height(), active.mode(),
+            active.difficulty(), GamePhase.STOPPED, false, active.fixedCells(), null, active.next(),
+            active.held(), false, null, null, null, active.score(), active.clearedLines(),
+            active.level(), active.dropIntervalNanos(), active.highlightedRows(), active.effect());
+        java.util.concurrent.atomic.AtomicReference<GameSnapshot> state =
+            new java.util.concurrent.atomic.AtomicReference<>(active);
+        AtomicInteger commands = new AtomicInteger();
+        CpuOpponent cpu = new CpuOpponent(state::get, ignored -> {
+            commands.incrementAndGet();
+            state.set(ended);
+        }, CpuOpponent.DEFAULT_DELAY_MILLIS);
+
+        cpu.start();
+        cpu.tick();
+        cpu.tick();
+
+        assertEquals(1, commands.get());
+        assertFalse(cpu.isRunning());
+    }
+
+    @Test
     void panelGatesSecondPlayerKeysAndCpuLifecycle() throws Exception {
         ExistingFeatureFixture.onEdt(() -> {
             LocalBattlePanel panel = new LocalBattlePanel(Difficulty.NORMAL, 180,
@@ -146,6 +187,25 @@ class CpuOpponentTest {
             panel.stopMatch();
             assertFalse(panel.isCpuRunning());
             panel.removeNotify();
+            assertFalse(panel.isCpuRunning());
+            return null;
+        });
+    }
+
+    @Test
+    void timeLimitResultStopsCpuBeforePublishingGameOver() throws Exception {
+        AtomicLong clock = new AtomicLong();
+        ExistingFeatureFixture.onEdt(() -> {
+            LocalBattlePanel panel = new LocalBattlePanel(Difficulty.NORMAL, 1,
+                GameMode.TIME_LIMIT, () -> {}, clock::get, true);
+            panel.startMatch();
+            assertTrue(panel.isCpuRunning());
+
+            clock.set(1_000_000_000L);
+            panel.dispatchKey(KeyEvent.VK_F12);
+
+            assertTrue(panel.snapshot().decision().isPresent());
+            assertFalse(panel.isRunning());
             assertFalse(panel.isCpuRunning());
             return null;
         });
