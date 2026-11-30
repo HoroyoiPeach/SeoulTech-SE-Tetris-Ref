@@ -38,10 +38,9 @@ final class P2PResultView extends JPanel {
         readiness.setName("matchResultReadiness");
         continueButton.setName("resultContinueButton");
         disconnectButton.setName("resultDisconnectButton");
-        continueButton.setFocusable(true);
-        disconnectButton.setFocusable(true);
-        continueButton.setFocusPainted(true);
-        disconnectButton.setFocusPainted(true);
+        MenuButtons.styleMenuButton(continueButton);
+        MenuButtons.styleMenuButton(disconnectButton);
+        continueButton.setOpaque(true);
         continueButton.addActionListener(event -> acknowledge.run());
         disconnectButton.addActionListener(event -> disconnect.run());
         bind(continueButton, KeyEvent.VK_ENTER, continueButton::doClick);
@@ -84,6 +83,8 @@ final class P2PResultView extends JPanel {
         outcome.setForeground(foreground);
         score.setForeground(foreground);
         readiness.setForeground(foreground);
+        MenuButtons.refreshButtonTheme(continueButton);
+        MenuButtons.refreshButtonTheme(disconnectButton);
         repaint();
     }
 

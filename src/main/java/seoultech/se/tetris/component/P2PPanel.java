@@ -181,8 +181,10 @@ final class P2PPanel extends JPanel {
         match.add(clock, BorderLayout.NORTH);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER));
         actions.setOpaque(false);
-        JButton leaveMatch = button("DISCONNECT", session::leave);
-        leaveMatch.setFocusable(false);
+        JButton leaveMatch = new JButton("DISCONNECT");
+        MenuButtons.styleActionButton(leaveMatch);
+        leaveMatch.setOpaque(true);
+        leaveMatch.addActionListener(event -> session.leave());
         updateControlSummary();
         actions.add(controls);
         actions.add(leaveMatch);
@@ -219,6 +221,7 @@ final class P2PPanel extends JPanel {
 
     private static JButton button(String caption, Runnable action) {
         JButton button = new JButton(caption);
+        MenuButtons.styleMenuButton(button);
         button.addActionListener(event -> action.run());
         button.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "activate");
         button.getActionMap().put("activate", new AbstractAction() {
@@ -563,6 +566,11 @@ final class P2PPanel extends JPanel {
         result.refreshTheme();
         own.refreshTheme();
         opponent.refreshTheme();
+        MenuButtons.refreshButtonTheme(hostButton);
+        MenuButtons.refreshButtonTheme(joinButton);
+        MenuButtons.refreshButtonTheme(cancelButton);
+        MenuButtons.refreshButtonTheme(readyButton);
+        MenuButtons.refreshButtonTheme(backToConnectedMenu);
         revalidate();
         repaint();
     }

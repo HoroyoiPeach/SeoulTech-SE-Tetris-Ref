@@ -22,6 +22,7 @@ public final class Board extends JComponent {
     private static final int BORDER_COLUMNS = 12;
     private static final int BORDER_ROWS = 22;
     private static final Color GHOST_COLOR = Color.DARK_GRAY;
+    private static final Color HIGHLIGHT_COLOR = new Color(255, 255, 255, 160);
 
     private transient GameSnapshot snapshot;
 
@@ -133,21 +134,26 @@ public final class Board extends JComponent {
 
     private void drawEffect(Graphics2D g, FontMetrics metrics, int lineHeight) {
         if (snapshot.effect() == null) return;
-        for (GameSnapshot.OverlayCell cell : snapshot.effect().overlayCells()) {
+        drawEffectHighlights(g, metrics, lineHeight, snapshot.effect().overlayCells());
+    }
+
+    private void drawEffectHighlights(Graphics2D g, FontMetrics metrics, int lineHeight,
+            List<GameSnapshot.OverlayCell> cells) {
+        if (cells.isEmpty()) return;
+        java.awt.geom.Area area = new java.awt.geom.Area();
+        int cellWidth = metrics.stringWidth(" ");
+        for (GameSnapshot.OverlayCell cell : cells) {
             int x = metrics.stringWidth(" ".repeat(cell.x() + 1));
             int y = (cell.y() + 1) * lineHeight;
-            g.setColor(changeColor(Color.BLACK));
-            g.fillRect(x, y, metrics.stringWidth(" "), lineHeight);
-            if (!cell.text().isEmpty()) {
-                g.setColor(changeColor(new Color(cell.argb(), true)));
-                drawText(g, metrics, cell.text(), cell.x() + 1, cell.y() + 1, lineHeight);
-            }
+            area.add(new java.awt.geom.Area(new java.awt.Rectangle(x, y, cellWidth, lineHeight)));
         }
+        g.setColor(HIGHLIGHT_COLOR);
+        g.fill(area);
     }
 
     private void drawHighlights(Graphics2D g, FontMetrics metrics, int lineHeight) {
         if (snapshot.highlightedRows().isEmpty()) return;
-        g.setColor(new Color(255, 255, 255, 160));
+        g.setColor(HIGHLIGHT_COLOR);
         int left = metrics.stringWidth(" ");
         int width = metrics.stringWidth(" ".repeat(snapshot.width()));
         for (int row : snapshot.highlightedRows()) {

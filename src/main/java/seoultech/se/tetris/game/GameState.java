@@ -11,7 +11,9 @@ final class GameState {
 
     final FixedCell[][] fixed = new FixedCell[HEIGHT][WIDTH];
     final BitSet highlightedRows = new BitSet(HEIGHT);
+    final BitSet highlightedCells = new BitSet(WIDTH * HEIGHT);
     final AttackQueue pendingAttacks = new AttackQueue(WIDTH);
+    String highlightedEffectKind;
     Block current;
     Block next;
     int x = 3;

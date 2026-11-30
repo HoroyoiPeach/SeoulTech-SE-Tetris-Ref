@@ -173,12 +173,14 @@ public class Maincontainer extends JFrame{
     }
 
     void enterLocalBattleModes() {
+        sizeWindowForGame(false);
         LocalBattleModePanel modes = new LocalBattleModePanel(this::enterLocalBattle, this::returnFromLocalBattle);
         showBattleCard(modes, "LocalBattleModes");
         modes.focusChoice(0);
     }
 
     private void enterLocalBattle(GameMode mode) {
+        sizeWindowForGame(true);
         localBattlePanel = new LocalBattlePanel(this, mode, this::returnFromLocalBattle);
         showBattleCard(localBattlePanel, "LocalBattle");
         localBattlePanel.startMatch();
@@ -199,6 +201,7 @@ public class Maincontainer extends JFrame{
             localBattlePanel = null;
         }
         mainPanel.removeAll();
+        sizeWindowForGame(false);
         enterStart();
     }
 
@@ -286,7 +289,9 @@ public class Maincontainer extends JFrame{
         boolean keepConnectedContent = p2pPanel != null;
         boolean contentInstalled = SwingUtilities.isDescendingFrom(mainPanel, this);
         if ((!keepConnectedContent || !contentInstalled) && width <= availableWidth && height <= availableHeight) {
-            setContentPane(mainPanel);
+            if (getContentPane() != mainPanel) {
+                setContentPane(mainPanel);
+            }
         } else if (!keepConnectedContent || !contentInstalled) {
             JScrollPane scroll = new JScrollPane(mainPanel);
             scroll.setBorder(null);

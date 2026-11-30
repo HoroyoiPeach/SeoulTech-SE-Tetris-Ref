@@ -9,6 +9,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import seoultech.se.tetris.Difficulty;
 import seoultech.se.tetris.GameMode;
+import seoultech.se.tetris.blocks.AnchorBlock;
+import seoultech.se.tetris.blocks.BombBlock;
 import seoultech.se.tetris.blocks.ColumnBlock;
 import seoultech.se.tetris.blocks.CrossBlock;
 import seoultech.se.tetris.blocks.OBlock;
@@ -81,7 +83,8 @@ class GameEngineEffectTest {
         fixture.seed(column, new OBlock(), 3, landingY);
         fixture.fixed(itemColumn, 2, "C", 0xff112233, 0);
 
-        fixture.engine.handle(GameCommand.HARD_DROP);
+        GameUpdate started = fixture.engine.handle(GameCommand.HARD_DROP);
+        assertEquals(ItemEffectState.COLUMN_CROSS_FRAME_NANOS, started.nextWakeupNanos().orElseThrow());
         GameUpdate tenth = fixture.advanceEffectFrames(10);
 
         assertEquals(GamePhase.RESOLVING, tenth.snapshot().phase());
@@ -102,7 +105,8 @@ class GameEngineEffectTest {
         fixture.seed(new CrossBlock(), new OBlock(), 3, 18);
         for (int column = 0; column < 10; column++) fixture.fixed(column, 5);
 
-        fixture.engine.handle(GameCommand.HARD_DROP);
+        GameUpdate started = fixture.engine.handle(GameCommand.HARD_DROP);
+        assertEquals(ItemEffectState.COLUMN_CROSS_FRAME_NANOS, started.nextWakeupNanos().orElseThrow());
         GameUpdate tenth = fixture.advanceEffectFrames(10);
         assertEquals(10, tenth.snapshot().effect().frame());
         assertEquals(56, tenth.snapshot().effect().overlayCells().size());
@@ -120,5 +124,50 @@ class GameEngineEffectTest {
         assertEquals(600, committed.snapshot().score());
         assertEquals(3, committed.snapshot().clearedLines());
         assertEquals(List.of(5), committed.snapshot().highlightedRows());
+    }
+
+    @Test
+    void bombHighlightsBlastRadiusAndExpiresAfterClearHighlightDuration() {
+        GameEngineFixture fixture = new GameEngineFixture(ITEM, new OBlock());
+        // BombBlock is 3x4 at (3, 10) -> blast radius is cols 1..7 (7 cols), rows 8..15 (8 rows) = 56 cells
+        fixture.seed(new BombBlock(), new OBlock(), 3, 10);
+        fixture.fixed(3, 14);
+
+        GameUpdate locked = fixture.engine.handle(GameCommand.HARD_DROP);
+        assertEquals(GamePhase.AWAITING_SPAWN, locked.snapshot().phase());
+        GameSnapshot.Effect effect = locked.snapshot().effect();
+        assertEquals("BOMB", effect.kind());
+        assertEquals(56, effect.overlayCells().size());
+        assertTrue(effect.overlayCells().stream()
+            .allMatch(c -> c.x() >= 1 && c.x() <= 7 && c.y() >= 8 && c.y() <= 15));
+
+        fixture.engine.continueAfterLock(locked.lockResolution().orElseThrow().turnId());
+        assertEquals("BOMB", fixture.engine.snapshot().effect().kind());
+
+        fixture.engine.advance(GameEngine.CLEAR_HIGHLIGHT_NANOS - 1);
+        assertEquals("BOMB", fixture.engine.snapshot().effect().kind());
+
+        fixture.engine.advance(1);
+        assertNull(fixture.engine.snapshot().effect());
+    }
+
+    @Test
+    void anchorHighlightsClearedCorridorBelowContactAndExpires() {
+        GameEngineFixture fixture = new GameEngineFixture(ITEM, new OBlock());
+        // AnchorBlock is 4x2 at (3, 8), stopped by a fixed block at y=10 -> clears cols 3..6, rows 10..19 (40 cells)
+        fixture.seed(new AnchorBlock(), new OBlock(), 3, 8);
+        fixture.fixed(3, 10);
+
+        GameUpdate locked = fixture.engine.handle(GameCommand.HARD_DROP);
+        assertEquals(GamePhase.AWAITING_SPAWN, locked.snapshot().phase());
+        GameSnapshot.Effect effect = locked.snapshot().effect();
+        assertEquals("ANCHOR", effect.kind());
+        assertEquals(40, effect.overlayCells().size());
+        assertTrue(effect.overlayCells().stream()
+            .allMatch(c -> c.x() >= 3 && c.x() <= 6 && c.y() >= 10 && c.y() <= 19));
+
+        fixture.engine.continueAfterLock(locked.lockResolution().orElseThrow().turnId());
+        fixture.engine.advance(GameEngine.CLEAR_HIGHLIGHT_NANOS);
+        assertNull(fixture.engine.snapshot().effect());
     }
 }
