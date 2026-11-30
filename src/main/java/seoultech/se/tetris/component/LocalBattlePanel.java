@@ -267,7 +267,6 @@ public final class LocalBattlePanel extends JPanel {
     private void resetMatch() {
         match = new BattleMatch(matchConfig, timeLimit, nanoTime);
         result.setText(" ");
-        result.setVisible(false);
         newMatch.setEnabled(false);
         resultSoundPlayed = false;
         publishedFirstLines = 0;
@@ -344,7 +343,6 @@ public final class LocalBattlePanel extends JPanel {
     }
 
     private void showDecision(MatchDecision decision) {
-        result.setVisible(true);
         result.setText(switch (decision.outcome()) {
             case LOCAL_WIN -> "PLAYER 1 WINS · ENTER OR NEW MATCH";
             case REMOTE_WIN -> (computerOpponent ? "CPU WINS" : "PLAYER 2 WINS")

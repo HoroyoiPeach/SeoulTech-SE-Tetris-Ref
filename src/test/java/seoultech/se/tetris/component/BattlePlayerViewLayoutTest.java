@@ -7,6 +7,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Font;
+import java.awt.Rectangle;
 import java.util.stream.Stream;
 import javax.swing.JLabel;
 import javax.swing.SwingConstants;
@@ -124,6 +125,26 @@ class BattlePlayerViewLayoutTest {
             "wide local HUD should sit beside the board");
         assertTrue(board.getHeight() > 650, "wide local board should use the taller battle viewport");
         assertEquals(33.0 / 58.0, (double) board.getWidth() / board.getHeight(), 0.01);
+    }
+
+    @Test
+    void firstLayoutAlreadyUsesScaledHudGeometry() throws Exception {
+        BattlePlayerView view = BattlePlayerView.local("CPU", "player2");
+        Rectangle[] layouts = new Rectangle[2];
+
+        SwingUtilities.invokeAndWait(() -> {
+            view.setSize(560, 820);
+            layoutTree(view);
+            Board board = find(view, Board.class);
+            layouts[0] = SwingUtilities.convertRectangle(
+                board.getParent(), board.getBounds(), view);
+            layoutTree(view);
+            layouts[1] = SwingUtilities.convertRectangle(
+                board.getParent(), board.getBounds(), view);
+        });
+
+        assertEquals(layouts[0], layouts[1],
+            "the board must not jump after scaled HUD fonts trigger a second layout");
     }
 
     @ParameterizedTest

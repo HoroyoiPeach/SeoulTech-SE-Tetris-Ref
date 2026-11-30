@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.FontMetrics;
+import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -15,6 +16,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -144,6 +146,34 @@ class LocalBattlePanelTest {
     }
 
     @Test
+    void resultAndRematchKeepBothCpuBattleBoardsInTheSameBounds() throws Exception {
+        AtomicLong clock = new AtomicLong();
+        ExistingFeatureFixture.onEdt(() -> {
+            LocalBattlePanel panel = new LocalBattlePanel(Difficulty.NORMAL, 1,
+                GameMode.TIME_LIMIT, () -> {}, clock::get, true);
+            panel.setSize(1_000, 600);
+            panel.startMatch();
+            layoutTree(panel);
+            Rectangle firstPlaying = boundsIn(panel, "player1Board");
+            Rectangle cpuPlaying = boundsIn(panel, "player2Board");
+
+            clock.set(1_000_000_000L);
+            panel.dispatchKey(KeyEvent.VK_F12);
+            layoutTree(panel);
+            assertEquals(firstPlaying, boundsIn(panel, "player1Board"));
+            assertEquals(cpuPlaying, boundsIn(panel, "player2Board"));
+
+            JButton newMatch = (JButton) findNamed(panel, "newMatchButton");
+            newMatch.doClick();
+            layoutTree(panel);
+            assertEquals(firstPlaying, boundsIn(panel, "player1Board"));
+            assertEquals(cpuPlaying, boundsIn(panel, "player2Board"));
+            panel.stopMatch();
+            return null;
+        });
+    }
+
+    @Test
     void deadlineDuringPauseShowsAFinalResultWithoutAPausePrompt() throws Exception {
         AtomicLong clock = new AtomicLong();
         ExistingFeatureFixture.onEdt(() -> {
@@ -225,6 +255,12 @@ class LocalBattlePanelTest {
         assertNotNull(component, name);
         assertTrue(component.getWidth() > 0 && component.getHeight() > 0,
             name + " must have visible layout space");
+    }
+
+    private static Rectangle boundsIn(Container root, String name) {
+        Component component = findNamed(root, name);
+        assertNotNull(component, name);
+        return SwingUtilities.convertRectangle(component.getParent(), component.getBounds(), root);
     }
 
     private static Component findNamed(Component root, String name) {

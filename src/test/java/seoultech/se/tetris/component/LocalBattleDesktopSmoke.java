@@ -271,8 +271,20 @@ public final class LocalBattleDesktopSmoke {
         throw new AssertionError(mode + " must reach a normal battle result from repeated hard drops");
     }
 
+    private record BoardLayout(java.awt.Rectangle first, java.awt.Rectangle second) { }
+
+    private static BoardLayout boardLayout(Maincontainer frame, LocalBattlePanel battle) {
+        frame.validate();
+        Board first = (Board) named(battle, "player1Board");
+        Board second = (Board) named(battle, "player2Board");
+        return new BoardLayout(
+            SwingUtilities.convertRectangle(first.getParent(), first.getBounds(), battle),
+            SwingUtilities.convertRectangle(second.getParent(), second.getBounds(), battle));
+    }
+
     private static void verifyResultRematchAndExit(Maincontainer frame, LocalBattlePanel battle,
-            GameMode mode, Path evidence, List<ScoreStore.Score> baselineScores) throws Exception {
+            GameMode mode, Path evidence, List<ScoreStore.Score> baselineScores,
+            BoardLayout playingLayout) throws Exception {
         onEdt(() -> {
             BattleMatchSnapshot result = battle.snapshot();
             check(result.decision().isPresent() && result.stopped() && !battle.isRunning(),
@@ -283,6 +295,8 @@ public final class LocalBattleDesktopSmoke {
             JButton newMatch = (JButton) named(battle, "newMatchButton");
             check(newMatch != null && newMatch.isEnabled(),
                 mode + " result must enable a rematch");
+            check(boardLayout(frame, battle).equals(playingLayout),
+                mode + " result text must not move or resize either game board");
             check(ScoreStore.readRanked().equals(baselineScores),
                 mode + " local battle result must preserve the existing single-player scoreboard");
             capture(frame, evidence.resolve(mode.name().toLowerCase() + ".png"));
@@ -296,6 +310,8 @@ public final class LocalBattleDesktopSmoke {
             check(restarted.firstPendingAttackRows().isEmpty()
                     && restarted.secondPendingAttackRows().isEmpty(),
                 mode + " rematch must reset both attack queues");
+            check(boardLayout(frame, battle).equals(playingLayout),
+                mode + " rematch must restore the same game-board bounds");
 
             JButton menu = (JButton) named(battle, "menuButton");
             check(menu != null, mode + " local battle must have an in-game menu exit");
@@ -330,10 +346,12 @@ public final class LocalBattleDesktopSmoke {
             for (GameMode mode : GameMode.values()) {
                 LocalBattlePanel battle = enter(frame, mode);
                 verifyStructureAndIndependentInput(battle, mode);
+                BoardLayout playingLayout = onEdt(() -> boardLayout(frame, battle));
                 finishWithSyntheticHardDrops(battle, mode);
-                verifyResultRematchAndExit(frame, battle, mode, evidence, baselineScores);
+                verifyResultRematchAndExit(frame, battle, mode, evidence, baselineScores, playingLayout);
             }
             LocalBattlePanel cpu = enter(frame, GameMode.ITEM_RUSH, true);
+            BoardLayout cpuPlayingLayout = onEdt(() -> boardLayout(frame, cpu));
             var initial = onEdt(() -> cpu.snapshot().second().fixedCells());
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(14);
             while (onEdt(() -> cpu.snapshot().second().fixedCells().equals(initial))) {
@@ -341,12 +359,14 @@ public final class LocalBattleDesktopSmoke {
                 Thread.sleep(50);
             }
             onEdt(() -> {
+                check(boardLayout(frame, cpu).equals(cpuPlayingLayout),
+                    "CPU actions must not move or resize either game board");
                 capture(frame, evidence.resolve("cpu-item-rush.png"));
                 return null;
             });
             finishWithSyntheticHardDrops(cpu, GameMode.ITEM_RUSH);
             verifyResultRematchAndExit(frame, cpu, GameMode.ITEM_RUSH, evidence.resolveSibling("cpu-battle"),
-                baselineScores);
+                baselineScores, cpuPlayingLayout);
 
         } finally {
             onEdt(() -> {

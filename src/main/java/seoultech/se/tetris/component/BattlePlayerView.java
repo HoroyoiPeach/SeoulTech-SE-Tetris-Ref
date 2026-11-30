@@ -168,17 +168,18 @@ final class BattlePlayerView extends JPanel {
     }
 
     @Override public void doLayout() {
-        super.doLayout();
         float scale = Math.max(0.75f, Math.min(1.5f,
             Math.min(getWidth() / 300f, getHeight() / 520f)));
-        if (Math.abs(scale - hudScale) < 0.01f) return;
-        hudScale = scale;
-        applyFontSize(playerTitle, 15f * scale);
-        applyFontSize(nextTitle, 11f * scale);
-        applyFontSize(holdTitle, 11f * scale);
-        applyFontSize(scoreTitle, 18f * scale);
-        applyFontSize(score, (classicSidebar ? 18f : 11f) * scale);
-        incoming.setHudScale(scale);
+        if (Math.abs(scale - hudScale) >= 0.01f) {
+            hudScale = scale;
+            applyFontSize(playerTitle, 15f * scale);
+            applyFontSize(nextTitle, 11f * scale);
+            applyFontSize(holdTitle, 11f * scale);
+            applyFontSize(scoreTitle, 18f * scale);
+            applyFontSize(score, (classicSidebar ? 18f : 11f) * scale);
+            incoming.setHudScale(scale);
+        }
+        super.doLayout();
     }
 
     private static void applyFontSize(JLabel label, float size) {
