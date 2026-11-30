@@ -148,6 +148,7 @@ final class P2PPanel extends JPanel {
             BorderFactory.createEmptyBorder(6, 8, 6, 8)));
         address.addActionListener(event -> joinButton.doClick());
         JButton mainMenuButton = button("MAIN MENU", this::exit);
+        mainMenuButton.setName("p2pMainMenuButton");
         JPanel setupChoices = rows(hostButton, label("Server IP"), address,
             joinButton, mainMenuButton);
         setupChoices.setName("p2pSetupChoices");
@@ -158,6 +159,7 @@ final class P2PPanel extends JPanel {
         bindVertical(address, hostButton, joinButton);
         bindVertical(joinButton, address, mainMenuButton);
         bindVertical(mainMenuButton, joinButton, hostButton);
+        bind(address, WHEN_FOCUSED, KeyEvent.VK_ESCAPE, this::handleEscape);
         localAddress.setName("hostAddresses");
         localAddress.setEditable(false);
         localAddress.setFocusable(false);
@@ -268,11 +270,13 @@ final class P2PPanel extends JPanel {
     private void bindGameplayKeys() {
         bindConfiguredGameplayKeys();
         bind(match, WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, KeyEvent.VK_ENTER, () -> handleKey(KeyEvent.VK_ENTER));
-        bind(this, WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, KeyEvent.VK_ESCAPE, () -> {
-            if (current != null && current.phase() == Phase.SETUP) exit();
-            else if (current != null && current.phase() == Phase.PLAYING) handleKey(KeyEvent.VK_ESCAPE);
-            else session.leave();
-        });
+        bind(this, WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, KeyEvent.VK_ESCAPE, this::handleEscape);
+    }
+
+    private void handleEscape() {
+        if (current == null || current.phase() == Phase.SETUP) exit();
+        else if (current.phase() == Phase.PLAYING) handleKey(KeyEvent.VK_ESCAPE);
+        else session.leave();
     }
 
     private void bindConfiguredGameplayKeys() {

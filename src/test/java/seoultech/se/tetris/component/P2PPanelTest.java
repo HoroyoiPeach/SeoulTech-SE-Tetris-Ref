@@ -14,6 +14,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import javax.swing.Action;
@@ -81,6 +82,59 @@ class P2PPanelTest {
                 assertEquals(new Dimension(300, 270), readiness.getPreferredSize());
                 return null;
             });
+        } finally {
+            edt(() -> { panel.shutdown(); return null; });
+        }
+    }
+
+    @Test
+    void setupEscapeAndMainMenuWorkWhileTheAddressFieldOwnsInput() throws Exception {
+        AtomicInteger exits = new AtomicInteger();
+        P2PPanel panel = edt(() -> new P2PPanel(
+            Difficulty.NORMAL, 180, 9_876, exits::incrementAndGet, Runnable::run));
+        try {
+            edt(() -> {
+                JTextField peerAddress = address(panel);
+                assertNotNull(peerAddress);
+                peerAddress.setText("192.168.0.14");
+                focusedKey(peerAddress, KeyEvent.VK_ESCAPE);
+                return null;
+            });
+            assertEquals(1, exits.get(), "Escape in the IP field must return to the main menu");
+        } finally {
+            edt(() -> { panel.shutdown(); return null; });
+        }
+
+        AtomicInteger mouseExits = new AtomicInteger();
+        P2PPanel mousePanel = edt(() -> new P2PPanel(
+            Difficulty.NORMAL, 180, 9_876, mouseExits::incrementAndGet, Runnable::run));
+        try {
+            edt(() -> {
+                JButton mainMenu = findAny(mousePanel, JButton.class,
+                    button -> "p2pMainMenuButton".equals(button.getName()));
+                assertNotNull(mainMenu);
+                mainMenu.doClick(0);
+                return null;
+            });
+            assertEquals(1, mouseExits.get(), "the setup screen must provide a mouse exit");
+        } finally {
+            edt(() -> { mousePanel.shutdown(); return null; });
+        }
+    }
+
+    @Test @Timeout(10)
+    void escapeWhileWaitingCancelsTheAttemptAndReturnsToSetup() throws Exception {
+        AtomicInteger exits = new AtomicInteger();
+        int port;
+        try (ServerSocket available = new ServerSocket(0)) { port = available.getLocalPort(); }
+        P2PPanel panel = edt(() -> new P2PPanel(
+            Difficulty.NORMAL, 180, port, exits::incrementAndGet, Runnable::run));
+        try {
+            edt(() -> { click(panel, "HOST GAME"); return null; });
+            await(() -> button(panel, "CANCEL") != null);
+            edt(() -> { ancestorKey(panel, KeyEvent.VK_ESCAPE); return null; });
+            await(() -> button(panel, "HOST GAME") != null);
+            assertEquals(0, exits.get(), "Escape while waiting must cancel before leaving P2P");
         } finally {
             edt(() -> { panel.shutdown(); return null; });
         }
@@ -272,6 +326,15 @@ class P2PPanelTest {
     private static void focusedKey(JComponent target, int code) {
         KeyStroke stroke = KeyStroke.getKeyStroke(code, 0);
         Object actionKey = target.getInputMap(JComponent.WHEN_FOCUSED).get(stroke);
+        assertNotNull(actionKey);
+        Action action = target.getActionMap().get(actionKey);
+        assertNotNull(action);
+        action.actionPerformed(new ActionEvent(target, ActionEvent.ACTION_PERFORMED, actionKey.toString()));
+    }
+
+    private static void ancestorKey(JComponent target, int code) {
+        KeyStroke stroke = KeyStroke.getKeyStroke(code, 0);
+        Object actionKey = target.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).get(stroke);
         assertNotNull(actionKey);
         Action action = target.getActionMap().get(actionKey);
         assertNotNull(action);

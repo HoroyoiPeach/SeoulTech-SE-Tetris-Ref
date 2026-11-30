@@ -27,6 +27,7 @@ final class P2PDesktopSmoke {
         System.setProperty("tetris.dataDir", Files.createTempDirectory("p2p-desktop-").toString());
         int port;
         try (ServerSocket available = new ServerSocket(0)) { port = available.getLocalPort(); }
+        verifySetupExitControls(port);
         Maincontainer host = open(port);
         Maincontainer guest = open(port);
         try {
@@ -110,6 +111,45 @@ final class P2PDesktopSmoke {
             onEdt(() -> { host.dispose(); guest.dispose(); return null; });
         }
         System.out.println("PASS two connected P2P windows, menu and board sizing, movement, results and rematch");
+    }
+
+    private static void verifySetupExitControls(int port) throws Exception {
+        Maincontainer keyboard = open(port);
+        try {
+            onEdt(() -> {
+                JTextField address = (JTextField) named(keyboard, "peerAddress");
+                address.requestFocusInWindow();
+                press(address, KeyEvent.VK_ESCAPE);
+                return null;
+            });
+            await("Escape from the IP field returns to Start",
+                () -> find(keyboard, component -> component instanceof Startpanel) != null);
+        } finally {
+            onEdt(() -> { keyboard.dispose(); return null; });
+        }
+
+        Maincontainer mouse = open(port);
+        try {
+            onEdt(() -> {
+                JButton mainMenu = button(mouse, "MAIN MENU");
+                check(mainMenu != null, "P2P setup must expose a mouse MAIN MENU button");
+                int x = mainMenu.getWidth() / 2;
+                int y = mainMenu.getHeight() / 2;
+                var root = mouse.getRootPane();
+                var point = javax.swing.SwingUtilities.convertPoint(mainMenu, x, y, root);
+                Component target = javax.swing.SwingUtilities.getDeepestComponentAt(root, point.x, point.y);
+                check(target == mainMenu, "the visible MAIN MENU button must receive the mouse click");
+                for (int id : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED}) {
+                    target.dispatchEvent(new MouseEvent(target, id, System.currentTimeMillis(), 0,
+                        x, y, 1, false, MouseEvent.BUTTON1));
+                }
+                return null;
+            });
+            await("MAIN MENU click returns to Start",
+                () -> find(mouse, component -> component instanceof Startpanel) != null);
+        } finally {
+            onEdt(() -> { mouse.dispose(); return null; });
+        }
     }
 
     private static Maincontainer open(int port) throws Exception {
