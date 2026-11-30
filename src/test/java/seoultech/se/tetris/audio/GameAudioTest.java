@@ -65,6 +65,52 @@ class GameAudioTest {
     }
 
     @Test
+    void menuSelectionHonorsMuteAndStillPlaysAfterTheMatchStops() {
+        var played = new CountDownLatch(1);
+        var lengths = new CopyOnWriteArrayList<Integer>();
+        try (GameAudio audio = new GameAudio(false, () -> recordingLine(bytes -> {
+            lengths.add(bytes);
+            played.countDown();
+        }))) {
+            audio.stopEffects();
+            audio.play(GameAudio.Effect.MENU_SELECT);
+            audio.setEnabled(true);
+            audio.play(GameAudio.Effect.DROP);
+            audio.play(GameAudio.Effect.MENU_SELECT);
+            await(played);
+            assertEquals(List.of(GameAudio.effectBytes(GameAudio.Effect.MENU_SELECT).length), lengths);
+            assertFalse(audio.areEffectsActive());
+        }
+    }
+
+    @Test
+    void buttonConfirmationSurvivesImmediateGameStartAndDiffersFromSelection() {
+        var opened = new CountDownLatch(1);
+        var resume = new CountDownLatch(1);
+        var played = new CountDownLatch(2);
+        var lengths = new CopyOnWriteArrayList<Integer>();
+        try (GameAudio audio = new GameAudio(false, () -> {
+            opened.countDown();
+            await(resume);
+            return recordingLine(bytes -> { lengths.add(bytes); played.countDown(); });
+        })) {
+            audio.setEnabled(true);
+            audio.play(GameAudio.Effect.MENU_SELECT);
+            try {
+                await(opened);
+                audio.play(GameAudio.Effect.MENU_CONFIRM);
+                audio.startEffects();
+                audio.play(GameAudio.Effect.START);
+            } finally {
+                resume.countDown();
+            }
+            await(played);
+            assertEquals(List.of(GameAudio.effectBytes(GameAudio.Effect.MENU_CONFIRM).length,
+                GameAudio.effectBytes(GameAudio.Effect.START).length), lengths);
+        }
+    }
+
+    @Test
     void reopeningSoundDiscardsAnEffectStillOpeningItsDevice() {
         var opening = new CountDownLatch(1);
         var resume = new CountDownLatch(1);
