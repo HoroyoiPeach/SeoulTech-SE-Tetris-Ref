@@ -7,8 +7,10 @@ import java.util.List;
 import javax.swing.AbstractButton;
 import javax.swing.JPanel;
 import javax.swing.plaf.basic.BasicButtonUI;
+import seoultech.se.tetris.audio.GameAudio;
 
 final class MenuButtons<T extends JPanel> {
+    private static final String CONFIRM_SOUND_INSTALLED = "tetris.confirmSoundInstalled";
     private final List<T> buttons = new ArrayList<>();
     private final Insets insets;
     private int currentSelected;
@@ -31,6 +33,14 @@ final class MenuButtons<T extends JPanel> {
         button.setFocusPainted(false);
         button.setRolloverEnabled(true);
         button.setFocusable(false);
+        if (!Boolean.TRUE.equals(button.getClientProperty(CONFIRM_SOUND_INSTALLED))) {
+            button.putClientProperty(CONFIRM_SOUND_INSTALLED, Boolean.TRUE);
+            button.addActionListener(event -> playConfirm());
+        }
+    }
+
+    static void playConfirm() {
+        GameAudio.shared().play(GameAudio.Effect.MENU_CONFIRM);
     }
 
     void add(JPanel parent, T button) {
@@ -50,10 +60,18 @@ final class MenuButtons<T extends JPanel> {
     }
 
     void select(int index) {
+        int next = Math.floorMod(index, buttons.size());
+        if (next == currentSelected) return;
+        GameAudio.shared().play(GameAudio.Effect.MENU_SELECT);
         selected().setOpaque(false);
-        currentSelected = Math.floorMod(index, buttons.size());
+        currentSelected = next;
         selected().setOpaque(true);
         for (T button : buttons) button.repaint();
+    }
+
+    void selectItem(T button) {
+        int index = buttons.indexOf(button);
+        if (index >= 0) select(index);
     }
 
     T selected() {

@@ -109,7 +109,13 @@ public class Startpanel extends JPanel{
         Button exitButton = new Button("EXIT") {
             @Override 
             protected void isPressed() {
-                System.exit(0);
+                if (!maincontainer.audio().isEnabled()) {
+                    System.exit(0);
+                    return;
+                }
+                Timer exit = new Timer(220, event -> System.exit(0));
+                exit.setRepeats(false);
+                exit.start();
             }
         };
         menu.add(buttonPanel, exitButton);
@@ -175,7 +181,7 @@ public class Startpanel extends JPanel{
     }
 
     private void selectEnter() {
-        menu.selected().isPressed();
+        menu.selected().activate();
     }
 
     private void updateHint() {
@@ -239,12 +245,18 @@ public class Startpanel extends JPanel{
                 }
 
                 @Override public void mouseClicked(MouseEvent event) {
+                    if (!SwingUtilities.isLeftMouseButton(event)) return;
                     menu.select(index);
-                    isPressed();
+                    activate();
                 }
             };
             addMouseListener(mouse);
             text.addMouseListener(mouse);
+        }
+
+        private void activate() {
+            MenuButtons.playConfirm();
+            isPressed();
         }
 
         @Override public void setOpaque(boolean selected) {

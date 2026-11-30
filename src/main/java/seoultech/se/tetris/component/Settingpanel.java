@@ -203,7 +203,7 @@ public class Settingpanel extends JPanel{
     }
 
     private void selectEnter() {
-        menu.selected().isPressed();
+        menu.selected().activate();
     }
 
     private class ChangeKeyPanel extends JPanel {
@@ -340,7 +340,7 @@ public class Settingpanel extends JPanel{
         }
 
         private void selectEnter() {
-            keyMenu.selected().isPressed();
+            keyMenu.selected().activate();
         }
 
         private void changeKey(int idx) {
@@ -418,6 +418,24 @@ public class Settingpanel extends JPanel{
             int panelWidth = (optionContent != null) ? (labelSize.width * 2 + 20) : (labelSize.width + 20);
             int panelHeight = labelSize.height + 20;
             setPreferredSize(new Dimension(panelWidth, panelHeight));
+            java.awt.event.MouseAdapter mouse = new java.awt.event.MouseAdapter() {
+                @Override public void mouseClicked(java.awt.event.MouseEvent event) {
+                    if (!SwingUtilities.isLeftMouseButton(event)) return;
+                    ChangeKeyPanel keys = (ChangeKeyPanel) SwingUtilities.getAncestorOfClass(
+                        ChangeKeyPanel.class, OptionButton.this);
+                    if (keys == null) menu.selectItem(OptionButton.this);
+                    else keys.keyMenu.selectItem(OptionButton.this);
+                    activate();
+                }
+            };
+            addMouseListener(mouse);
+            text.addMouseListener(mouse);
+            if (option != null) option.addMouseListener(mouse);
+        }
+
+        private void activate() {
+            MenuButtons.playConfirm();
+            isPressed();
         }
 
         protected void isPressed() {}

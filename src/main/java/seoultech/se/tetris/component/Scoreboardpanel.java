@@ -97,7 +97,7 @@ public class Scoreboardpanel extends JPanel{
 
         JButton exitButton = new JButton("Return to Main");
         MenuButtons.styleActionButton(exitButton);
-        exitButton.addActionListener(event -> selectEnter());
+        exitButton.addActionListener(event -> onExit.run());
         buttonpanel.setBounds((WIDTH - 200) / 2, HEIGHT - 65, 200, 38);
         buttonpanel.add(exitButton);
 
@@ -215,6 +215,7 @@ public class Scoreboardpanel extends JPanel{
 		}
 	}
     protected void selectEnter() {
+        MenuButtons.playConfirm();
         onExit.run();
     }
 }

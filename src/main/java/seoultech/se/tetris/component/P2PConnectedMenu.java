@@ -19,6 +19,7 @@ import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import seoultech.se.tetris.GameMode;
+import seoultech.se.tetris.audio.GameAudio;
 
 /** Start-menu-shaped navigation shown while the P2P connection remains open. */
 final class P2PConnectedMenu extends JPanel {
@@ -142,7 +143,14 @@ final class P2PConnectedMenu extends JPanel {
         do {
             next = Math.floorMod(next + direction, choices.size());
         } while (!choices.get(next).isChoiceEnabled());
-        select(next);
+        selectWithSound(next);
+    }
+
+    private void selectWithSound(int index) {
+        if (selected != index && choices.get(index).isChoiceEnabled()) {
+            GameAudio.shared().play(GameAudio.Effect.MENU_SELECT);
+        }
+        select(index);
     }
 
     private void select(int index) {
@@ -234,9 +242,10 @@ final class P2PConnectedMenu extends JPanel {
             setMinimumSize(CHOICE_SIZE);
             refreshVisual();
             MouseAdapter mouse = new MouseAdapter() {
-                @Override public void mouseEntered(MouseEvent event) { select(index); }
+                @Override public void mouseEntered(MouseEvent event) { selectWithSound(index); }
                 @Override public void mouseClicked(MouseEvent event) {
-                    select(index);
+                    if (!javax.swing.SwingUtilities.isLeftMouseButton(event)) return;
+                    selectWithSound(index);
                     activate();
                 }
             };
@@ -254,7 +263,9 @@ final class P2PConnectedMenu extends JPanel {
         }
 
         private void activate() {
-            if (enabled) action.run();
+            if (!enabled) return;
+            MenuButtons.playConfirm();
+            action.run();
         }
 
         private void refreshTheme() {
