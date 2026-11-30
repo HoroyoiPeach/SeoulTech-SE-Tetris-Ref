@@ -68,6 +68,8 @@ final class P2PPanel extends JPanel {
     private final CardLayout layout = new CardLayout();
     private final JPanel cards = new JPanel(layout);
     private final JPanel match = new JPanel(new BorderLayout(4, 4));
+    private final CardLayout matchFooterLayout = new CardLayout();
+    private final JPanel matchFooter = new JPanel(matchFooterLayout);
     private final JLabel title = label("P2P BATTLE");
     private final JLabel status = label(" ");
     private final JTextField address = new JTextField(18);
@@ -190,7 +192,6 @@ final class P2PPanel extends JPanel {
         cards.add(centered(readinessChoices), "readiness");
 
         result = new P2PResultView(session::acknowledgeResult, session::leave);
-        cards.add(centered(result), "result");
 
         match.setName("p2pMatch");
         match.setFocusable(true);
@@ -210,7 +211,10 @@ final class P2PPanel extends JPanel {
         updateControlSummary();
         actions.add(controls);
         actions.add(leaveMatch);
-        match.add(actions, BorderLayout.SOUTH);
+        matchFooter.setOpaque(false);
+        matchFooter.add(actions, "controls");
+        matchFooter.add(result, "result");
+        match.add(matchFooter, BorderLayout.SOUTH);
         cards.add(match, "match");
         bindGameplayKeys();
         refreshSemanticColors();
@@ -493,11 +497,15 @@ final class P2PPanel extends JPanel {
                 showLobbyCard(previous != Phase.LOBBY || selectedNewRound);
             }
             case RESULT -> {
-                title.setText("MATCH RESULT");
                 title.setVisible(true);
+                showMatch(view);
                 result.render(view);
+                var decision = view.match().decision().orElseThrow();
+                own.showOutcome(decision.outcome(), view.host());
+                opponent.showOutcome(decision.outcome(), !view.host());
+                matchFooterLayout.show(matchFooter, "result");
                 if (previous != Phase.RESULT) {
-                    layout.show(cards, "result");
+                    layout.show(cards, "match");
                     result.requestContinueFocus();
                 }
             }
@@ -506,6 +514,9 @@ final class P2PPanel extends JPanel {
                 if (view.match() == null) return;
                 playMatchEffect(previousView, view);
                 showMatch(view);
+                own.showOutcome(null, view.host());
+                opponent.showOutcome(null, !view.host());
+                matchFooterLayout.show(matchFooter, "controls");
                 if (previous != view.phase()) {
                     layout.show(cards, "match");
                     match.requestFocusInWindow();

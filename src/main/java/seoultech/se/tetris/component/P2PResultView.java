@@ -1,9 +1,11 @@
 package seoultech.se.tetris.component;
 
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import javax.swing.AbstractAction;
@@ -14,7 +16,6 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.KeyStroke;
 import seoultech.se.tetris.game.MatchDecision;
-import seoultech.se.tetris.game.MatchOutcome;
 import seoultech.se.tetris.network.P2PBattleSession.Phase;
 import seoultech.se.tetris.network.P2PBattleSession.View;
 
@@ -22,18 +23,16 @@ import seoultech.se.tetris.network.P2PBattleSession.View;
 final class P2PResultView extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    private final JLabel outcome = label(" ", 26);
     private final JLabel score = label(" ", 18);
     private final JLabel readiness = label(" ", 14);
     private final JButton continueButton = new JButton("CONTINUE");
     private final JButton disconnectButton = new JButton("DISCONNECT");
 
     P2PResultView(Runnable acknowledge, Runnable disconnect) {
-        super(new GridLayout(5, 1, 0, 10));
+        super(new BorderLayout(12, 4));
         setName("p2pResultView");
         setOpaque(false);
-        setBorder(javax.swing.BorderFactory.createEmptyBorder(26, 32, 26, 32));
-        outcome.setName("matchOutcome");
+        setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8));
         score.setName("matchResultScore");
         readiness.setName("matchResultReadiness");
         continueButton.setName("resultContinueButton");
@@ -52,11 +51,16 @@ final class P2PResultView extends JPanel {
         bind(continueButton, KeyEvent.VK_RIGHT, disconnectButton::requestFocusInWindow);
         bind(disconnectButton, KeyEvent.VK_UP, continueButton::requestFocusInWindow);
         bind(disconnectButton, KeyEvent.VK_LEFT, continueButton::requestFocusInWindow);
-        add(outcome);
-        add(score);
-        add(readiness);
-        add(continueButton);
-        add(disconnectButton);
+        JPanel summary = new JPanel(new GridLayout(2, 1));
+        summary.setOpaque(false);
+        summary.add(score);
+        summary.add(readiness);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
+        actions.setOpaque(false);
+        actions.add(continueButton);
+        actions.add(disconnectButton);
+        add(summary, BorderLayout.CENTER);
+        add(actions, BorderLayout.EAST);
     }
 
     void render(View view) {
@@ -64,12 +68,6 @@ final class P2PResultView extends JPanel {
             throw new IllegalArgumentException("A final match is required");
         }
         MatchDecision decision = view.match().decision().orElseThrow();
-        outcome.setText(outcomeText(decision.outcome(), view.host()));
-        outcome.setForeground(switch (outcome.getText()) {
-            case "YOU WIN" -> BattleChrome.cyan();
-            case "YOU LOSE" -> BattleChrome.alert();
-            default -> BattleChrome.gold();
-        });
         int ownScore = view.host() ? decision.localScore() : decision.remoteScore();
         int opponentScore = view.host() ? decision.remoteScore() : decision.localScore();
         score.setText("YOU " + ownScore + "   ·   OPPONENT " + opponentScore);
@@ -97,12 +95,6 @@ final class P2PResultView extends JPanel {
         BattleChrome.paintCard(copy, getWidth(), getHeight(), BattleChrome.cyan(), false);
         copy.dispose();
         super.paintComponent(graphics);
-    }
-
-    private static String outcomeText(MatchOutcome result, boolean host) {
-        if (result == MatchOutcome.DRAW) return "DRAW";
-        boolean hostWon = result == MatchOutcome.LOCAL_WIN;
-        return hostWon == host ? "YOU WIN" : "YOU LOSE";
     }
 
     private static void bind(JComponent component, int key, Runnable action) {

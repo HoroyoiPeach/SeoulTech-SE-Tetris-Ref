@@ -170,7 +170,11 @@ public class Maincontainer extends JFrame{
         } else if (phase == P2PBattleSession.Phase.SETUP) {
             audio().stopEffects();
         }
-        sizeWindowForGame(phase == P2PBattleSession.Phase.PLAYING);
+        if (phase == P2PBattleSession.Phase.PLAYING) {
+            sizeWindowForGame(true);
+        } else if (phase != P2PBattleSession.Phase.RESULT) {
+            sizeWindowForGame(false);
+        }
         if (phase != P2PBattleSession.Phase.SETUP || !p2pSubpageVisible) return;
         p2pSubpageVisible = false;
         if (settingPanel != null) mainPanel.remove(settingPanel);

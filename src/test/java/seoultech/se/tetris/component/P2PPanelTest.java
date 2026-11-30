@@ -241,18 +241,23 @@ class P2PPanelTest {
                 for (int i = 0; i < 32; i++) boundKey(client, Maincontainer.HARD_DROP);
                 return null;
             });
-            await(() -> "YOU WIN".equals(text(host, "matchOutcome"))
-                && "YOU LOSE".equals(text(client, "matchOutcome")));
+            await(() -> "WIN".equals(text(host, "ownResult"))
+                && "LOSE".equals(text(host, "opponentResult"))
+                && "LOSE".equals(text(client, "ownResult"))
+                && "WIN".equals(text(client, "opponentResult")));
             edt(() -> {
                 assertNull(button(host, "START"));
                 assertNull(button(client, "START"));
                 assertNotNull(button(host, "DISCONNECT"));
+                assertNotNull(board(host, "ownBoard"));
+                assertNotNull(board(host, "opponentBoard"));
+                assertFalse(text(host, "matchResultScore").isBlank());
                 focusedKey(button(host, "CONTINUE"), KeyEvent.VK_ENTER);
                 return null;
             });
             await(() -> text(client, "matchResultReadiness").equals("Opponent is ready"));
-            assertEquals("YOU WIN", edt(() -> text(host, "matchOutcome")));
-            assertEquals("YOU LOSE", edt(() -> text(client, "matchOutcome")));
+            assertEquals("WIN", edt(() -> text(host, "ownResult")));
+            assertEquals("LOSE", edt(() -> text(client, "ownResult")));
             edt(() -> { focusedKey(button(client, "CONTINUE"), KeyEvent.VK_ENTER); return null; });
             await(() -> connectedMenu(host) != null && connectedMenu(client) != null);
             assertNull(edt(() -> button(host, "START")));

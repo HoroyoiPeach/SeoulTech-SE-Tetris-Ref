@@ -2,7 +2,9 @@ package seoultech.se.tetris.component;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.KeyboardFocusManager;
+import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.net.ServerSocket;
@@ -14,6 +16,7 @@ import java.util.function.Predicate;
 import javax.swing.JButton;
 import javax.swing.JTextField;
 import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
 import seoultech.se.tetris.GameMode;
 
 import static seoultech.se.tetris.component.LocalBattleDesktopSmoke.capture;
@@ -88,6 +91,13 @@ final class P2PDesktopSmoke {
                 guestPiece.equals(board(host, "opponentBoard").snapshot().held())
                 && guestPiece.equals(board(guest, "ownBoard").snapshot().held())
                 && board(host, "ownBoard").snapshot().held() == null);
+            ResultLayout playingLayout = onEdt(() -> {
+                Dimension minimum = host.getMinimumSize();
+                host.setSize(Math.max(minimum.width, host.getWidth() - 80),
+                    Math.max(minimum.height, host.getHeight() - 50));
+                host.validate();
+                return new ResultLayout(host.getSize(), boardLayout(host), boardLayout(guest));
+            });
             onEdt(() -> { capture(host, evidence.resolve("p2p-match.png")); return null; });
             for (int i = 0; i < 40 && onEdt(() -> named(guest, "p2pMatch") != null); i++) {
                 onEdt(() -> {
@@ -99,7 +109,17 @@ final class P2PDesktopSmoke {
             }
             await("both result screens", () -> button(host, "CONTINUE") != null && button(guest, "CONTINUE") != null);
             onEdt(() -> {
-                check(host.getWidth() == menuWidth, "results must restore the regular window width");
+                check(host.getSize().equals(playingLayout.hostWindow()),
+                    "results must preserve a manually resized battle window");
+                check(boardLayout(host).equals(playingLayout.hostBoards()),
+                    "host result overlays must not move or resize either board");
+                check(boardLayout(guest).equals(playingLayout.guestBoards()),
+                    "guest result overlays must not move or resize either board");
+                check(board(host, "ownBoard") != null && board(host, "opponentBoard") != null,
+                    "results must preserve both final boards and scores");
+                check("WIN".equals(((JLabel) named(host, "ownResult")).getText())
+                        && "LOSE".equals(((JLabel) named(host, "opponentResult")).getText()),
+                    "result words must appear over the winning and losing boards");
                 capture(host, evidence.resolve("p2p-match-result.png"));
                 press(button(host, "CONTINUE"), KeyEvent.VK_ENTER);
                 return null;
@@ -111,6 +131,17 @@ final class P2PDesktopSmoke {
             onEdt(() -> { host.dispose(); guest.dispose(); return null; });
         }
         System.out.println("PASS two connected P2P windows, menu and board sizing, movement, results and rematch");
+    }
+
+    private record BoardLayout(Rectangle own, Rectangle opponent) { }
+    private record ResultLayout(Dimension hostWindow, BoardLayout hostBoards, BoardLayout guestBoards) { }
+
+    private static BoardLayout boardLayout(Maincontainer frame) {
+        Board own = board(frame, "ownBoard");
+        Board opponent = board(frame, "opponentBoard");
+        return new BoardLayout(
+            SwingUtilities.convertRectangle(own.getParent(), own.getBounds(), frame.getContentPane()),
+            SwingUtilities.convertRectangle(opponent.getParent(), opponent.getBounds(), frame.getContentPane()));
     }
 
     private static void verifySetupExitControls(int port) throws Exception {
