@@ -18,16 +18,27 @@ final class CpuOpponent {
 
     private final Supplier<GameSnapshot> snapshot;
     private final Consumer<GameCommand> command;
+    private final CpuLevel level;
     private final Timer timer;
     private boolean enabled;
 
     CpuOpponent(Supplier<GameSnapshot> snapshot, Consumer<GameCommand> command) {
-        this(snapshot, command, DEFAULT_DELAY_MILLIS);
+        this(snapshot, command, CpuLevel.NORMAL);
+    }
+
+    CpuOpponent(Supplier<GameSnapshot> snapshot, Consumer<GameCommand> command, CpuLevel level) {
+        this(snapshot, command, Objects.requireNonNull(level, "level").delayMillis(), level);
     }
 
     CpuOpponent(Supplier<GameSnapshot> snapshot, Consumer<GameCommand> command, int delayMillis) {
+        this(snapshot, command, delayMillis, CpuLevel.NORMAL);
+    }
+
+    private CpuOpponent(Supplier<GameSnapshot> snapshot, Consumer<GameCommand> command,
+            int delayMillis, CpuLevel level) {
         this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
         this.command = Objects.requireNonNull(command, "command");
+        this.level = Objects.requireNonNull(level, "level");
         if (delayMillis <= 0) throw new IllegalArgumentException("delayMillis must be positive");
         timer = new Timer(delayMillis, event -> tick());
         timer.setCoalesce(true);
@@ -47,6 +58,10 @@ final class CpuOpponent {
         return enabled && timer.isRunning();
     }
 
+    int delayMillis() {
+        return timer.getDelay();
+    }
+
     void tick() {
         if (!enabled) return;
         GameSnapshot current = snapshot.get();
@@ -57,7 +72,7 @@ final class CpuOpponent {
         if (current.phase() != GamePhase.ACTIVE || current.paused() || current.current() == null) {
             return;
         }
-        List<GameCommand> latest = plan(current);
+        List<GameCommand> latest = plan(current, level);
         if (!latest.isEmpty()) {
             command.accept(latest.getFirst());
             GamePhase phaseAfterCommand = snapshot.get().phase();
@@ -68,13 +83,25 @@ final class CpuOpponent {
     }
 
     static List<GameCommand> plan(GameSnapshot snapshot) {
+        return plan(snapshot, CpuLevel.NORMAL);
+    }
+
+    static List<GameCommand> plan(GameSnapshot snapshot, CpuLevel level) {
         Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(level, "level");
         if (snapshot.current() == null || snapshot.x() == null || snapshot.y() == null) return List.of();
-        Placement current = bestPlacement(snapshot, snapshot.current());
-        if (snapshot.holdAvailable()) {
+        Placement current = level == CpuLevel.HARD
+            ? bestPlacementWithNext(snapshot, snapshot.current()) : bestPlacement(snapshot, snapshot.current());
+        if (level != CpuLevel.EASY && snapshot.holdAvailable()) {
             GameSnapshot.Piece alternative = snapshot.held() == null ? snapshot.next() : snapshot.held();
-            Placement held = bestPlacement(snapshot, alternative, 3, 0);
-            if (held != null && (current == null || held.score() > current.score() + HOLD_ADVANTAGE)) {
+            boolean unknownNextAfterHold = level == CpuLevel.HARD && snapshot.held() == null;
+            Placement held = level == CpuLevel.HARD && !unknownNextAfterHold
+                ? bestPlacement(snapshot, alternative, 3, 0, snapshot.next())
+                : bestPlacement(snapshot, alternative, 3, 0);
+            Placement currentForComparison = unknownNextAfterHold
+                ? bestPlacement(snapshot, snapshot.current()) : current;
+            if (held != null && (currentForComparison == null
+                    || held.score() > currentForComparison.score() + HOLD_ADVANTAGE)) {
                 return List.of(GameCommand.HOLD);
             }
         }
@@ -92,8 +119,17 @@ final class CpuOpponent {
         return bestPlacement(snapshot, piece, snapshot.x(), snapshot.y());
     }
 
+    static Placement bestPlacementWithNext(GameSnapshot snapshot, GameSnapshot.Piece piece) {
+        return bestPlacement(snapshot, piece, snapshot.x(), snapshot.y(), snapshot.next());
+    }
+
     private static Placement bestPlacement(GameSnapshot snapshot, GameSnapshot.Piece piece,
             Integer fromX, Integer fromY) {
+        return bestPlacement(snapshot, piece, fromX, fromY, null);
+    }
+
+    private static Placement bestPlacement(GameSnapshot snapshot, GameSnapshot.Piece piece,
+            Integer fromX, Integer fromY, GameSnapshot.Piece nextPiece) {
         if (piece == null) return null;
         if (fromX == null || fromY == null) return null;
         boolean[][] fixed = fixed(snapshot);
@@ -113,15 +149,11 @@ final class CpuOpponent {
                 boolean[][] landed = copy(fixed);
                 place(landed, cells, x, y);
                 int cleared = completeRows(landed);
-                int[] heights = heights(landed);
-                int aggregateHeight = java.util.Arrays.stream(heights).sum();
-                int maximumHeight = java.util.Arrays.stream(heights).max().orElse(0);
-                int bumpiness = 0;
-                for (int column = 1; column < heights.length; column++) {
-                    bumpiness += Math.abs(heights[column] - heights[column - 1]);
+                int score = boardScore(landed, cleared);
+                if (nextPiece != null) {
+                    boolean[][] afterClear = clearCompleteRows(landed);
+                    score += bestFollowupScore(afterClear, nextPiece, snapshot.width()) / 2;
                 }
-                int score = cleared * 1_200 - holes(landed) * 105 - aggregateHeight * 7
-                    - maximumHeight * 11 - bumpiness * 4;
                 placements.add(new Placement(rotations, x, y, score, cleared));
             }
             cells = rotate(cells);
@@ -201,6 +233,51 @@ final class CpuOpponent {
             if (full) count++;
         }
         return count;
+    }
+
+    private static int bestFollowupScore(boolean[][] fixed, GameSnapshot.Piece piece, int boardWidth) {
+        int best = Integer.MIN_VALUE;
+        List<List<GameSnapshot.Cell>> cells = piece.cells();
+        int rotationVariants = switch (piece.kind()) {
+            case "Anchor", "Bomb", "Cross" -> 1;
+            default -> 4;
+        };
+        for (int rotations = 0; rotations < rotationVariants; rotations++) {
+            int width = cells.getFirst().size();
+            for (int x = 0; x <= boardWidth - width; x++) {
+                int y = 0;
+                if (collides(fixed, cells, x, y)) continue;
+                while (!collides(fixed, cells, x, y + 1)) y++;
+                boolean[][] landed = copy(fixed);
+                place(landed, cells, x, y);
+                best = Math.max(best, boardScore(landed, completeRows(landed)));
+            }
+            cells = rotate(cells);
+        }
+        return best == Integer.MIN_VALUE ? -10_000 : best;
+    }
+
+    private static int boardScore(boolean[][] landed, int cleared) {
+        int[] heights = heights(landed);
+        int aggregateHeight = java.util.Arrays.stream(heights).sum();
+        int maximumHeight = java.util.Arrays.stream(heights).max().orElse(0);
+        int bumpiness = 0;
+        for (int column = 1; column < heights.length; column++) {
+            bumpiness += Math.abs(heights[column] - heights[column - 1]);
+        }
+        return cleared * 1_200 - holes(landed) * 105 - aggregateHeight * 7
+            - maximumHeight * 11 - bumpiness * 4;
+    }
+
+    private static boolean[][] clearCompleteRows(boolean[][] board) {
+        boolean[][] result = new boolean[board.length][board[0].length];
+        int target = board.length - 1;
+        for (int source = board.length - 1; source >= 0; source--) {
+            boolean full = true;
+            for (boolean occupied : board[source]) full &= occupied;
+            if (!full) result[target--] = board[source].clone();
+        }
+        return result;
     }
 
     private static int[] heights(boolean[][] board) {

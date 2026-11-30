@@ -78,6 +78,86 @@ class CpuOpponentTest {
             piece("I", "#", "#", "#", "#"), 3, 0, true);
 
         assertEquals(List.of(GameCommand.HOLD), CpuOpponent.plan(snapshot));
+        assertFalse(CpuOpponent.plan(snapshot, CpuLevel.EASY).contains(GameCommand.HOLD),
+            "easy CPU must play its current piece without using hold");
+    }
+
+    @Test
+    void cpuLevelsStayWithinTheRequiredHumanPacingRange() {
+        GameSnapshot snapshot = snapshot(new boolean[20][10], piece("O", "##", "##"),
+            null, 3, 0, false);
+
+        CpuOpponent easy = new CpuOpponent(() -> snapshot, ignored -> {}, CpuLevel.EASY);
+        CpuOpponent normal = new CpuOpponent(() -> snapshot, ignored -> {}, CpuLevel.NORMAL);
+        CpuOpponent hard = new CpuOpponent(() -> snapshot, ignored -> {}, CpuLevel.HARD);
+
+        assertEquals(1_000, easy.delayMillis());
+        assertEquals(700, normal.delayMillis());
+        assertEquals(500, hard.delayMillis());
+        assertTrue(hard.delayMillis() >= 500 && easy.delayMillis() <= 1_000);
+    }
+
+    @Test
+    void hardCpuChoosesASetupThatAccountsForTheNextPiece() {
+        boolean[][] fixed = board(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "###.#....#",
+            "..###...##",
+            "#.#.####.#",
+            "#####..##.",
+            ".##..#..##",
+            "..#.##.#..",
+            "##..#.###.",
+            "#.........");
+        GameSnapshot.Piece current = piece("I", "####");
+        GameSnapshot snapshot = snapshot(fixed, current, piece("I", "####"), 3, 0, false);
+
+        CpuOpponent.Placement normal = CpuOpponent.bestPlacement(snapshot, current);
+        CpuOpponent.Placement hard = CpuOpponent.bestPlacementWithNext(snapshot, current);
+
+        assertEquals(5, normal.x(), "normal CPU should retain the established one-piece planner");
+        assertEquals(3, hard.x(), "hard CPU should prepare a better landing for the following I piece");
+    }
+
+    @Test
+    void hardCpuDoesNotInventAKnownPieceAfterAnEmptyHold() {
+        boolean[][] fixed = board(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "####..#...",
+            ".#.##....#",
+            ".....#..##",
+            "#...###...",
+            "#..#..#.#.",
+            "#...##..#.",
+            "..###.#...");
+        GameSnapshot snapshot = snapshot(fixed, piece("L", "#.", "#.", "##"),
+            piece("T", ".#.", "###"), 3, 0, true);
+
+        assertFalse(CpuOpponent.plan(snapshot, CpuLevel.HARD).contains(GameCommand.HOLD),
+            "after an empty hold the newly generated NEXT is unknown and must not be simulated");
     }
 
     @Test
@@ -229,5 +309,17 @@ class CpuOpponentTest {
         GameSnapshot.Cell cell = new GameSnapshot.Cell(1, "O", Color.CYAN.getRGB());
         return new GameSnapshot.Piece(kind, java.util.Arrays.stream(rows)
             .map(row -> row.chars().mapToObj(value -> value == '#' ? cell : null).toList()).toList());
+    }
+
+    private static boolean[][] board(String... rows) {
+        return java.util.Arrays.stream(rows)
+            .map(row -> {
+                boolean[] result = new boolean[row.length()];
+                for (int column = 0; column < row.length(); column++) {
+                    result[column] = row.charAt(column) == '#';
+                }
+                return result;
+            })
+            .toArray(boolean[][]::new);
     }
 }
