@@ -19,7 +19,6 @@ import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import seoultech.se.tetris.GameMode;
-import seoultech.se.tetris.audio.GameAudio;
 
 /** Start-menu-shaped navigation shown while the P2P connection remains open. */
 final class P2PConnectedMenu extends JPanel {
@@ -148,7 +147,7 @@ final class P2PConnectedMenu extends JPanel {
 
     private void selectWithSound(int index) {
         if (selected != index && choices.get(index).isChoiceEnabled()) {
-            GameAudio.shared().play(GameAudio.Effect.MENU_SELECT);
+            MenuButtons.playSelect();
         }
         select(index);
     }

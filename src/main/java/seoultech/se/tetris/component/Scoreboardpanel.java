@@ -160,6 +160,7 @@ public class Scoreboardpanel extends JPanel{
     private void cycleMode(int delta) {
         int index = selectedMode == null ? 0 : RANKED_MODES.indexOf(selectedMode) + 1;
         int next = Math.floorMod(index + delta, modeButtons.length);
+        MenuButtons.playSelect();
         showMode(next == 0 ? null : RANKED_MODES.get(next - 1));
     }
 

@@ -16,7 +16,6 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
-import seoultech.se.tetris.audio.GameAudio;
 
 /** Shared keyboard, mouse and sound behavior for the two-step battle selection screens. */
 abstract class BattleChoicePanel extends JPanel {
@@ -85,7 +84,7 @@ abstract class BattleChoicePanel extends JPanel {
     private void selectChoice(int index, Runnable selected) {
         if (selectedIndex != index) {
             selectedIndex = index;
-            GameAudio.shared().play(GameAudio.Effect.MENU_SELECT);
+            MenuButtons.playSelect();
         }
         selected.run();
     }

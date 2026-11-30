@@ -43,6 +43,10 @@ final class MenuButtons<T extends JPanel> {
         GameAudio.shared().play(GameAudio.Effect.MENU_CONFIRM);
     }
 
+    static void playSelect() {
+        GameAudio.shared().play(GameAudio.Effect.MENU_SELECT);
+    }
+
     void add(JPanel parent, T button) {
         if (buttons.size() > 10) return; // 기존 등록 상한: 최대 11개.
         GridBagConstraints gbc = new GridBagConstraints();
@@ -62,7 +66,7 @@ final class MenuButtons<T extends JPanel> {
     void select(int index) {
         int next = Math.floorMod(index, buttons.size());
         if (next == currentSelected) return;
-        GameAudio.shared().play(GameAudio.Effect.MENU_SELECT);
+        playSelect();
         selected().setOpaque(false);
         currentSelected = next;
         selected().setOpaque(true);
