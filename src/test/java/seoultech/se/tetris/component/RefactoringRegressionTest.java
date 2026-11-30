@@ -50,7 +50,7 @@ public final class RefactoringRegressionTest {
     private static final String MARKER = ".refactoring-test-sandbox";
     private static final String DEFAULT_KEYS = "ROTATE=38,DOWN=40,LEFT=37,RIGHT=39,PAUSE=80,HARD_DROP=32";
     private static final String CUSTOM_KEYS = "ROTATE=87,DOWN=40,LEFT=37,RIGHT=39,PAUSE=80,HARD_DROP=32";
-    private static final String[] START_LABELS = {"CLASSIC", "ITEM", "LOCAL BATTLE", "P2P BATTLE", "MENU", "SCORE", "EXIT"};
+    private static final String[] START_LABELS = {"CLASSIC", "ITEM", "LOCAL BATTLE", "P2P BATTLE", "OPTIONS", "SCORE", "EXIT"};
     private static final String[] SETTING_LABELS = {"Window Option: ", "Change Keys", "Reset Scoreboard", "Color Option: ", "Difficulty: ", "Time Limit (sec): ", "Reset setting", "Save and Exit"};
     private static final String[] KEY_LABELS = {"Rotate: ", "Down: ", "Left: ", "Right: ", "Pause: ", "Hard Drop: ", "Save and Exit"};
 
@@ -398,14 +398,10 @@ public final class RefactoringRegressionTest {
     private static void menuCapacity() throws Exception {
         Startpanel panel = new Startpanel(owner(""));
         JPanel parent = (JPanel) menuButtons(panel, START_LABELS).get(0).getParent();
-        Class<?> type = Arrays.stream(Startpanel.class.getDeclaredClasses())
-            .filter(item -> item.getSimpleName().equals("Button")).findFirst().orElseThrow();
-        var constructor = type.getDeclaredConstructor(Startpanel.class, String.class);
-        constructor.setAccessible(true);
         MenuButtons<JPanel> menu = (MenuButtons<JPanel>) get(panel, "menu");
         JPanel rejected = null;
         for (int index = 5; index < 13; index++) {
-            JPanel button = (JPanel) constructor.newInstance(panel, "EXTRA " + index);
+            JPanel button = new MenuButtons.Button("EXTRA " + index);
             menu.add(parent, button);
             rejected = button;
         }

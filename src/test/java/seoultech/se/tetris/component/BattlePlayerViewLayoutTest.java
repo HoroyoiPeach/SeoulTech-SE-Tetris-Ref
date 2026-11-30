@@ -8,10 +8,14 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.util.List;
 import javax.swing.JLabel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
+import seoultech.se.tetris.attack.AttackRow;
 
 class BattlePlayerViewLayoutTest {
     @Test
@@ -98,6 +102,52 @@ class BattlePlayerViewLayoutTest {
         assertTrue(information.getY() >= board.getY() + board.getHeight(),
             "local NEXT preview must remain below the board");
         assertEquals(preview.getParent().getParent(), information);
+    }
+
+    @Test
+    void incomingAttackPanelDrawsBlackBackgroundAndStacksBlocksFromBottom() throws Exception {
+        String previous = Maincontainer.colorPalette;
+        try {
+            Maincontainer.colorPalette = "Normal";
+            IncomingAttackPanel incoming = new IncomingAttackPanel("player1");
+            SwingUtilities.invokeAndWait(() -> {
+                incoming.setSize(120, 140);
+                layoutTree(incoming);
+                incoming.showRows(List.of(new AttackRow(new boolean[] {
+                    true, true, true, true, false, true, true, true, true, true
+                })));
+            });
+
+            assertEquals(Color.BLACK, incoming.getBackground());
+            assertEquals(Color.BLACK, incoming.rows().getBackground());
+
+            var rows = incoming.rows();
+            BufferedImage image = new BufferedImage(rows.getWidth(), rows.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = image.createGraphics();
+            try {
+                rows.paint(g);
+            } finally {
+                g.dispose();
+            }
+
+            int black = Color.BLACK.getRGB();
+            int topHalfNonBlack = 0;
+            for (int y = 0; y < image.getHeight() / 2; y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    if (image.getRGB(x, y) != black) topHalfNonBlack++;
+                }
+            }
+            int bottomRowNonBlack = 0;
+            for (int y = (image.getHeight() * 8) / 10; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    if (image.getRGB(x, y) != black) bottomRowNonBlack++;
+                }
+            }
+            assertEquals(0, topHalfNonBlack, "upper empty slots must remain black");
+            assertTrue(bottomRowNonBlack > 0, "pending attack rows must render from the bottom");
+        } finally {
+            Maincontainer.colorPalette = previous;
+        }
     }
 
     private static void layoutTree(Container container) {

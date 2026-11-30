@@ -14,7 +14,7 @@ public class Startpanel extends JPanel{
     private Maincontainer maincontainer;
     private int width;
     private int height;
-    private final MenuButtons<Button> menu = new MenuButtons<>(new Insets(2, 2, 2, 2));
+    private final MenuButtons<MenuButtons.Button> menu = new MenuButtons<>(new Insets(4, 4, 4, 4));
 
     public Startpanel(Maincontainer maincontainer) {
         width = maincontainer.getConfiguredWidth(); height = maincontainer.getConfiguredHeight();
@@ -43,55 +43,13 @@ public class Startpanel extends JPanel{
         buttonPanel.setOpaque(false); // 투명 배경
         buttonPanel.setPreferredSize(new Dimension(200, 300)); // 컴포넌트 사이즈 지정
 
-        Button startButton = new Button("CLASSIC") {
-            @Override
-            protected void isPressed() {
-                Startpanel.this.maincontainer.exitStartEnterGame("Classic");
-            }
-        };
-        menu.add(buttonPanel, startButton);
-        Button itemButton = new Button("ITEM") {
-            @Override
-            protected void isPressed() {
-                Startpanel.this.maincontainer.exitStartEnterGame("Item");
-            }
-        };
-        menu.add(buttonPanel, itemButton);
-        Button localBattleButton = new Button("LOCAL BATTLE") {
-            @Override
-            protected void isPressed() {
-                Startpanel.this.maincontainer.enterLocalBattleModes();
-            }
-        };
-        menu.add(buttonPanel, localBattleButton);
-        Button p2pButton = new Button("P2P BATTLE") {
-            @Override
-            protected void isPressed() {
-                Startpanel.this.maincontainer.enterP2PBattle();
-            }
-        };
-        menu.add(buttonPanel, p2pButton);
-        Button menuButton = new Button("MENU") {
-            @Override
-            protected void isPressed() {
-                Startpanel.this.maincontainer.exitStartEnterSetting();
-            }
-        };
-        menu.add(buttonPanel, menuButton);
-        Button scoreboardButton = new Button("SCORE") {
-            @Override
-            protected void isPressed() {
-                Startpanel.this.maincontainer.exitStartEnterScoreboard();
-            }
-        };
-        menu.add(buttonPanel, scoreboardButton);
-        Button exitButton = new Button("EXIT") {
-            @Override 
-            protected void isPressed() {
-                System.exit(0);
-            }
-        };
-        menu.add(buttonPanel, exitButton);
+        menu.add(buttonPanel, MenuButtons.button("CLASSIC", () -> maincontainer.exitStartEnterGame("Classic")));
+        menu.add(buttonPanel, MenuButtons.button("ITEM", () -> maincontainer.exitStartEnterGame("Item")));
+        menu.add(buttonPanel, MenuButtons.button("LOCAL BATTLE", maincontainer::enterLocalBattleModes));
+        menu.add(buttonPanel, MenuButtons.button("P2P BATTLE", maincontainer::enterP2PBattle));
+        menu.add(buttonPanel, MenuButtons.button("OPTIONS", maincontainer::exitStartEnterSetting));
+        menu.add(buttonPanel, MenuButtons.button("SCORE", maincontainer::exitStartEnterScoreboard));
+        menu.add(buttonPanel, MenuButtons.button("EXIT", () -> System.exit(0)));
 
         // Button 컴포넌트 위치를 위한 제약사항
         gbc.gridy = 1; // grid[0][1]에 위치
@@ -143,30 +101,5 @@ public class Startpanel extends JPanel{
 
     private void selectEnter() {
         menu.selected().isPressed();
-    }
-
-    private class Button extends JPanel {
-
-        protected JLabel text;
-
-        public Button(String buttonName) {
-            setLayout(new GridBagLayout());
-            setBackground(changeColor(Color.GRAY));
-            setOpaque(false);
-
-            text = new JLabel(buttonName, SwingConstants.CENTER);
-            text.setFont(new Font("Courier", Font.BOLD, 16));
-            text.setForeground(changeColor(Color.BLACK));
-            text.setHorizontalAlignment(JLabel.CENTER);
-            add(text);
-
-            Dimension labelSize = text.getPreferredSize();
-            int panelWidth = labelSize.width + 20;
-            int panelHeight = labelSize.height + 20;
-            setPreferredSize(new Dimension(panelWidth, panelHeight));
-        }
-
-        protected void isPressed() {}
-
     }
 }
