@@ -40,7 +40,7 @@ class DifficultyUiTest {
         Startpanel start = new Startpanel(owner);
 
         assertEquals(7, menuSize(start));
-        for (String action : List.of("CLASSIC", "ITEM", "LOCAL BATTLE", "P2P BATTLE", "MENU", "SCORE", "EXIT")) {
+        for (String action : List.of("CLASSIC", "ITEM", "LOCAL BATTLE", "P2P BATTLE", "OPTIONS", "SCORE", "EXIT")) {
             assertEquals(action, label(start, action).getText());
         }
 
