@@ -2,6 +2,7 @@ package seoultech.se.tetris.component;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
@@ -57,6 +58,29 @@ class LocalBattleModePanelTest {
                     java.awt.event.FocusEvent.FOCUS_GAINED));
             }
             assertEquals("ITEM RUSH · 3 LINES PER ITEM", hint.getText());
+            return null;
+        });
+    }
+
+    @Test
+    void localAndCpuButtonsKeepTheSameSizeWhenHintsChange() throws Exception {
+        ExistingFeatureFixture.onEdt(() -> {
+            Dimension expected = new Dimension(250, 45);
+            for (boolean cpu : List.of(false, true)) {
+                var panel = new LocalBattleModePanel(mode -> {}, () -> {}, cpu);
+                List<JButton> choices = Arrays.stream(panel.getComponents())
+                    .filter(JButton.class::isInstance).map(JButton.class::cast).toList();
+                for (JButton choice : choices) assertEquals(expected, choice.getPreferredSize());
+                for (JButton choice : choices) {
+                    for (var listener : choice.getFocusListeners()) {
+                        listener.focusGained(new java.awt.event.FocusEvent(choice,
+                            java.awt.event.FocusEvent.FOCUS_GAINED));
+                    }
+                    for (JButton candidate : choices) {
+                        assertEquals(expected, candidate.getPreferredSize());
+                    }
+                }
+            }
             return null;
         });
     }

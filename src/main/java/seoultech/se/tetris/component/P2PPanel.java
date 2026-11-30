@@ -2,6 +2,7 @@ package seoultech.se.tetris.component;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagLayout;
@@ -147,8 +148,12 @@ final class P2PPanel extends JPanel {
             BorderFactory.createEmptyBorder(6, 8, 6, 8)));
         address.addActionListener(event -> joinButton.doClick());
         JButton mainMenuButton = button("MAIN MENU", this::exit);
-        cards.add(centered(rows(hostButton, label("Server IP"), address,
-            joinButton, mainMenuButton)), "setup");
+        JPanel setupChoices = rows(hostButton, label("Server IP"), address,
+            joinButton, mainMenuButton);
+        setupChoices.setName("p2pSetupChoices");
+        setupChoices.setPreferredSize(new Dimension(260, 230));
+        setupChoices.setMinimumSize(new Dimension(260, 230));
+        cards.add(centered(setupChoices), "setup");
         bindVertical(hostButton, mainMenuButton, address);
         bindVertical(address, hostButton, joinButton);
         bindVertical(joinButton, address, mainMenuButton);
@@ -175,8 +180,12 @@ final class P2PPanel extends JPanel {
         selectedMode.setName("selectedBattleMode");
         modeRule.setName("selectedBattleRule");
         modeRule.setForeground(BattleChrome.muted());
-        cards.add(centered(rows(label("BATTLE MODE"), selectedMode, modeRule, readiness,
-            readyButton, backToConnectedMenu)), "readiness");
+        JPanel readinessChoices = rows(label("BATTLE MODE"), selectedMode, modeRule, readiness,
+            readyButton, backToConnectedMenu);
+        readinessChoices.setName("p2pReadinessChoices");
+        readinessChoices.setPreferredSize(new Dimension(300, 270));
+        readinessChoices.setMinimumSize(new Dimension(300, 270));
+        cards.add(centered(readinessChoices), "readiness");
 
         result = new P2PResultView(session::acknowledgeResult, session::leave);
         cards.add(centered(result), "result");

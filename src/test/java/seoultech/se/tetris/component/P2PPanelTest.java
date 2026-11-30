@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.net.ServerSocket;
@@ -50,6 +51,39 @@ class P2PPanelTest {
             return null;
         });
         assertEquals(GameMode.ITEM_RUSH, selected.get());
+    }
+
+    @Test
+    void p2pMenuButtonAreasHaveStableDimensions() throws Exception {
+        P2PConnectedMenu menu = edt(() -> new P2PConnectedMenu(
+            mode -> {}, () -> {}, () -> {}, () -> {}, () -> {}));
+        edt(() -> {
+            JPanel choices = find(menu, JPanel.class,
+                panel -> "p2pConnectedMenuChoices".equals(panel.getName()));
+            assertNotNull(choices);
+            assertEquals(new Dimension(250, 350), choices.getPreferredSize());
+            for (Component child : choices.getComponents()) {
+                assertEquals(new Dimension(230, 42), child.getPreferredSize());
+            }
+            menu.render(true, GameMode.TIME_LIMIT, true);
+            assertEquals(new Dimension(250, 350), choices.getPreferredSize());
+            return null;
+        });
+
+        P2PPanel panel = edt(() -> new P2PPanel(Difficulty.NORMAL, 180, 9_876, () -> {}, Runnable::run));
+        try {
+            edt(() -> {
+                JPanel setup = findAny(panel, JPanel.class,
+                    candidate -> "p2pSetupChoices".equals(candidate.getName()));
+                JPanel readiness = findAny(panel, JPanel.class,
+                    candidate -> "p2pReadinessChoices".equals(candidate.getName()));
+                assertEquals(new Dimension(260, 230), setup.getPreferredSize());
+                assertEquals(new Dimension(300, 270), readiness.getPreferredSize());
+                return null;
+            });
+        } finally {
+            edt(() -> { panel.shutdown(); return null; });
+        }
     }
 
     @Test @Timeout(30)
@@ -301,6 +335,16 @@ class P2PPanelTest {
         if (root instanceof Container container) {
             for (Component child : container.getComponents()) {
                 T result = find(child, type, match);
+                if (result != null) return result;
+            }
+        }
+        return null;
+    }
+    private static <T extends Component> T findAny(Component root, Class<T> type, Predicate<T> match) {
+        if (type.isInstance(root) && match.test(type.cast(root))) return type.cast(root);
+        if (root instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                T result = findAny(child, type, match);
                 if (result != null) return result;
             }
         }

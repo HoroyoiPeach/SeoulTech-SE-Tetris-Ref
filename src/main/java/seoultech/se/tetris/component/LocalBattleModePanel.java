@@ -1,6 +1,7 @@
 package seoultech.se.tetris.component;
 
 import java.awt.Graphics;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -20,6 +21,7 @@ import javax.swing.KeyStroke;
 import seoultech.se.tetris.GameMode;
 
 final class LocalBattleModePanel extends JPanel {
+    private static final Dimension CHOICE_SIZE = new Dimension(250, 45);
     private final List<JButton> choices = new ArrayList<>();
     private final JLabel rule = new JLabel(" ", JLabel.CENTER);
 
@@ -57,6 +59,8 @@ final class LocalBattleModePanel extends JPanel {
     private void addChoice(String label, Runnable action, Runnable selected, GridBagConstraints position) {
         JButton button = new JButton(label);
         MenuButtons.styleActionButton(button);
+        button.setPreferredSize(CHOICE_SIZE);
+        button.setMinimumSize(CHOICE_SIZE);
         button.setFocusable(true);
         button.setOpaque(true);
         button.addFocusListener(new java.awt.event.FocusAdapter() {
@@ -75,6 +79,7 @@ final class LocalBattleModePanel extends JPanel {
         bind(button, WHEN_FOCUSED, KeyEvent.VK_UP, () -> focusChoice(index - 1));
         bind(button, WHEN_FOCUSED, KeyEvent.VK_DOWN, () -> focusChoice(index + 1));
         position.gridy++;
+        position.fill = GridBagConstraints.NONE;
         add(button, position);
     }
 

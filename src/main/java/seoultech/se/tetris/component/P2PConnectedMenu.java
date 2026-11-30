@@ -23,6 +23,8 @@ import seoultech.se.tetris.GameMode;
 /** Start-menu-shaped navigation shown while the P2P connection remains open. */
 final class P2PConnectedMenu extends JPanel {
     private static final long serialVersionUID = 1L;
+    private static final Dimension CHOICE_AREA_SIZE = new Dimension(250, 350);
+    private static final Dimension CHOICE_SIZE = new Dimension(230, 42);
     private static final List<GameMode> MODE_CHOICES = List.of(
         GameMode.CLASSIC, GameMode.ITEM, GameMode.ITEM_RUSH, GameMode.TIME_LIMIT);
     private static final int MODE_COUNT = MODE_CHOICES.size();
@@ -82,7 +84,8 @@ final class P2PConnectedMenu extends JPanel {
         JPanel buttons = new JPanel(new GridBagLayout());
         buttons.setName("p2pConnectedMenuChoices");
         buttons.setOpaque(false);
-        buttons.setPreferredSize(new Dimension(250, 350));
+        buttons.setPreferredSize(CHOICE_AREA_SIZE);
+        buttons.setMinimumSize(CHOICE_AREA_SIZE);
         addModeChoice(buttons, GameMode.CLASSIC);
         addModeChoice(buttons, GameMode.ITEM);
         addModeChoice(buttons, GameMode.ITEM_RUSH);
@@ -227,8 +230,8 @@ final class P2PConnectedMenu extends JPanel {
             label = new JLabel(text, SwingConstants.CENTER);
             label.setFont(ArcadeTheme.menuFont());
             add(label);
-            Dimension labelSize = label.getPreferredSize();
-            setPreferredSize(new Dimension(Math.max(210, labelSize.width + 44), labelSize.height + 12));
+            setPreferredSize(CHOICE_SIZE);
+            setMinimumSize(CHOICE_SIZE);
             refreshVisual();
             MouseAdapter mouse = new MouseAdapter() {
                 @Override public void mouseEntered(MouseEvent event) { select(index); }
