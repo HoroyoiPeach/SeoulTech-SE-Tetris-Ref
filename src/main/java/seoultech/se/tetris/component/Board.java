@@ -3,13 +3,11 @@ package seoultech.se.tetris.component;
 import static seoultech.se.tetris.component.Maincontainer.changeColor;
 
 import java.awt.Color;
-import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
-import java.awt.geom.AffineTransform;
+import java.awt.BasicStroke;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -20,7 +18,7 @@ public final class Board extends JComponent {
     private static final long serialVersionUID = 2434035659171694595L;
     private static final int BORDER_COLUMNS = 12;
     private static final int BORDER_ROWS = 22;
-    private static final Color GHOST_COLOR = Color.DARK_GRAY;
+    private static final Color GHOST_COLOR = new Color(143, 164, 204);
 
     private transient GameSnapshot snapshot;
 
@@ -60,58 +58,48 @@ public final class Board extends JComponent {
             int availableHeight = getHeight() - insets.top - insets.bottom;
             if (availableWidth <= 0 || availableHeight <= 0) return;
 
-            Font font = new Font("Monospaced", Font.BOLD, 100);
-            FontMetrics metrics = g.getFontMetrics(font);
-            int lineHeight = (int) (metrics.getHeight() * 0.8);
-            double scaleX = (double) availableWidth
-                / metrics.stringWidth(" ".repeat(BORDER_COLUMNS));
-            double scaleY = (double) availableHeight / (lineHeight * BORDER_ROWS);
-            AffineTransform original = g.getTransform();
-            g.setFont(font);
-            g.translate(insets.left, insets.top);
-            g.scale(scaleX, scaleY);
-
-            int cellWidth = metrics.charWidth(' ');
-            g.setColor(ArcadeTheme.surface());
-            for (int x = 1; x <= snapshot.width() + 1; x++) {
-                g.drawLine(x * cellWidth, lineHeight, x * cellWidth, (snapshot.height() + 1) * lineHeight);
-            }
-            for (int y = 1; y <= snapshot.height() + 1; y++) {
-                g.drawLine(cellWidth, y * lineHeight, (snapshot.width() + 1) * cellWidth, y * lineHeight);
-            }
-            drawBorder(g, metrics, lineHeight);
-            drawFixedCells(g, metrics, lineHeight);
-            drawGhost(g, metrics, lineHeight);
-            drawCurrent(g, metrics, lineHeight);
-            drawEffect(g, metrics, lineHeight);
-            drawHighlights(g, metrics, lineHeight);
-            g.setTransform(original);
+            int cell = Math.min(availableWidth / (snapshot.width() + 2),
+                availableHeight / (snapshot.height() + 2));
+            int boardWidth = (snapshot.width() + 2) * cell;
+            int boardHeight = (snapshot.height() + 2) * cell;
+            int left = insets.left + Math.max(0, (availableWidth - boardWidth) / 2);
+            int top = insets.top + Math.max(0, (availableHeight - boardHeight) / 2);
+            drawBoardBackground(g, left, top, boardWidth, boardHeight, cell);
+            drawBorder(g, left, top, cell);
+            drawFixedCells(g, left, top, cell);
+            drawGhost(g, left, top, cell);
+            drawCurrent(g, left, top, cell);
+            drawEffect(g, left, top, cell);
+            drawHighlights(g, left, top, cell);
         } finally {
             g.dispose();
         }
     }
 
-    private void drawBorder(Graphics2D g, FontMetrics metrics, int lineHeight) {
-        g.setColor(ArcadeTheme.muted().darker());
-        String horizontal = "X".repeat(BORDER_COLUMNS);
-        drawText(g, metrics, horizontal, 0, 0, lineHeight);
-        for (int row = 0; row < snapshot.height(); row++) {
-            drawText(g, metrics, "X", 0, row + 1, lineHeight);
-            drawText(g, metrics, "X", snapshot.width() + 1, row + 1, lineHeight);
-        }
-        drawText(g, metrics, horizontal, 0, snapshot.height() + 1, lineHeight);
+    private void drawBoardBackground(Graphics2D g, int left, int top, int width, int height, int cell) {
+        g.setColor(new Color(8, 14, 32));
+        g.fillRoundRect(left, top, width, height, cell / 2, cell / 2);
+        g.setColor(new Color(39, 58, 98, 150));
+        g.setStroke(new BasicStroke(Math.max(1f, cell * .035f)));
+        for (int x = 1; x <= snapshot.width(); x++) g.drawLine(left + x * cell, top + cell, left + x * cell, top + (snapshot.height() + 1) * cell);
+        for (int y = 1; y <= snapshot.height(); y++) g.drawLine(left + cell, top + y * cell, left + (snapshot.width() + 1) * cell, top + y * cell);
     }
 
-    private void drawFixedCells(Graphics2D g, FontMetrics metrics, int lineHeight) {
+    private void drawBorder(Graphics2D g, int left, int top, int cell) {
+        for (int x = 0; x < snapshot.width() + 2; x++) { drawTile(g, ArcadeTheme.line(), left + x * cell, top, cell, ""); drawTile(g, ArcadeTheme.line(), left + x * cell, top + (snapshot.height() + 1) * cell, cell, ""); }
+        for (int y = 1; y <= snapshot.height(); y++) { drawTile(g, ArcadeTheme.line(), left, top + y * cell, cell, ""); drawTile(g, ArcadeTheme.line(), left + (snapshot.width() + 1) * cell, top + y * cell, cell, ""); }
+    }
+
+    private void drawFixedCells(Graphics2D g, int left, int top, int cell) {
         List<List<GameSnapshot.Cell>> rows = snapshot.fixedCells();
         for (int row = 0; row < rows.size(); row++) {
             for (int column = 0; column < rows.get(row).size(); column++) {
-                drawCell(g, metrics, rows.get(row).get(column), column, row, lineHeight);
+                drawCell(g, rows.get(row).get(column), column, row, left, top, cell);
             }
         }
     }
 
-    private void drawGhost(Graphics2D g, FontMetrics metrics, int lineHeight) {
+    private void drawGhost(Graphics2D g, int left, int top, int cell) {
         if (snapshot.current() == null || snapshot.x() == null || snapshot.ghostY() == null) return;
         List<List<GameSnapshot.Cell>> cells = snapshot.current().cells();
         for (int row = 0; row < cells.size(); row++) {
@@ -120,53 +108,73 @@ public final class Board extends JComponent {
                 int boardX = snapshot.x() + column;
                 int boardY = snapshot.ghostY() + row;
                 if (cellOccupied(boardX, boardY) || activeCellOccupied(boardX, boardY)) continue;
-                g.setColor(changeColor(GHOST_COLOR));
-                drawText(g, metrics, "O", boardX + 1, boardY + 1, lineHeight);
+                drawOutline(g, changeColor(GHOST_COLOR), left + (boardX + 1) * cell,
+                    top + (boardY + 1) * cell + Math.max(2, cell / 8), cell);
             }
         }
     }
 
-    private void drawCurrent(Graphics2D g, FontMetrics metrics, int lineHeight) {
+    private void drawCurrent(Graphics2D g, int left, int top, int cell) {
         if (snapshot.current() == null || snapshot.x() == null || snapshot.y() == null) return;
         List<List<GameSnapshot.Cell>> cells = snapshot.current().cells();
         for (int row = 0; row < cells.size(); row++) {
             for (int column = 0; column < cells.get(row).size(); column++) {
-                drawCell(g, metrics, cells.get(row).get(column), snapshot.x() + column,
-                    snapshot.y() + row, lineHeight);
+                drawCell(g, cells.get(row).get(column), snapshot.x() + column,
+                    snapshot.y() + row, left, top, cell);
             }
         }
     }
 
-    private void drawEffect(Graphics2D g, FontMetrics metrics, int lineHeight) {
+    private void drawEffect(Graphics2D g, int left, int top, int size) {
         if (snapshot.effect() == null) return;
         for (GameSnapshot.OverlayCell cell : snapshot.effect().overlayCells()) {
-            int x = metrics.stringWidth(" ".repeat(cell.x() + 1));
-            int y = (cell.y() + 1) * lineHeight;
-            g.setColor(getBackground());
-            g.fillRect(x, y, metrics.stringWidth(" "), lineHeight);
-            if (!cell.text().isEmpty()) {
-                g.setColor(changeColor(new Color(cell.argb(), true)));
-                drawText(g, metrics, cell.text(), cell.x() + 1, cell.y() + 1, lineHeight);
-            }
+            int x = left + (cell.x() + 1) * size;
+            int y = top + (cell.y() + 1) * size;
+            g.setColor(getBackground()); g.fillRect(x, y, size, size);
+            if (!cell.text().isEmpty()) drawTile(g, changeColor(new Color(cell.argb(), true)), x, y, size, cell.text());
         }
     }
 
-    private void drawHighlights(Graphics2D g, FontMetrics metrics, int lineHeight) {
+    private void drawHighlights(Graphics2D g, int left, int top, int cell) {
         if (snapshot.highlightedRows().isEmpty()) return;
         g.setColor(new Color(255, 255, 255, 160));
-        int left = metrics.stringWidth(" ");
-        int width = metrics.stringWidth(" ".repeat(snapshot.width()));
         for (int row : snapshot.highlightedRows()) {
-            g.fillRect(left, (row + 1) * lineHeight, width, lineHeight);
+            g.fillRoundRect(left + cell, top + (row + 1) * cell, snapshot.width() * cell, cell, cell / 4, cell / 4);
         }
     }
 
-    private void drawCell(Graphics2D g, FontMetrics metrics, GameSnapshot.Cell cell,
-            int boardX, int boardY, int lineHeight) {
+    private void drawCell(Graphics2D g, GameSnapshot.Cell cell, int boardX, int boardY,
+            int left, int top, int size) {
         if (cell == null || boardX < 0 || boardX >= snapshot.width()
                 || boardY < 0 || boardY >= snapshot.height()) return;
-        g.setColor(changeColor(new Color(cell.argb(), true)));
-        drawText(g, metrics, cell.text(), boardX + 1, boardY + 1, lineHeight);
+        drawTile(g, changeColor(new Color(cell.argb(), true)), left + (boardX + 1) * size,
+            top + (boardY + 1) * size, size, cell.text());
+    }
+
+    private static void drawTile(Graphics2D g, Color color, int x, int y, int size, String marker) {
+        int gap = Math.max(2, size / 12);
+        int inset = Math.max(1, size / 18);
+        g.setColor(new Color(0, 0, 0, 85)); g.fillRoundRect(x + inset, y + inset + gap, size - inset * 2, size - inset * 2, size / 4, size / 4);
+        g.setColor(color); g.fillRoundRect(x + inset, y + inset, size - inset * 2, size - inset * 2, size / 4, size / 4);
+        g.setColor(new Color(255, 255, 255, 85)); g.fillRoundRect(x + size / 5, y + size / 8, size * 3 / 5, Math.max(2, size / 10), size / 12, size / 12);
+        if (!marker.isEmpty() && !"O".equals(marker)) {
+            g.setColor(new Color(255, 255, 255, 210));
+            g.setStroke(new BasicStroke(Math.max(1.5f, size / 14f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            int cx = x + size / 2, cy = y + size / 2;
+            if ("B".equals(marker)) { g.drawOval(cx - size / 5, cy - size / 5, size * 2 / 5, size * 2 / 5); g.drawLine(cx + size / 6, cy - size / 4, cx + size / 3, cy - size / 3); }
+            else if ("C".equals(marker)) { g.drawOval(cx - size / 5, cy - size / 5, size * 2 / 5, size * 2 / 5); g.drawLine(cx, cy - size / 3, cx, cy + size / 3); }
+            else if ("L".equals(marker)) { g.drawLine(cx - size / 4, cy - size / 4, cx - size / 4, cy + size / 4); g.drawLine(cx - size / 4, cy + size / 4, cx + size / 4, cy + size / 4); }
+            else if ("P".equals(marker)) { g.drawLine(cx - size / 4, cy, cx + size / 4, cy); g.drawLine(cx, cy - size / 4, cx, cy + size / 4); }
+        }
+    }
+
+    private static void drawOutline(Graphics2D g, Color color, int x, int y, int size) {
+        // Keep the ghost comfortably inside its cell so it never bleeds into a
+        // neighbouring active tile at the scaled board edges.
+        int inset = Math.max(3, size / 5);
+        g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 150));
+        g.setStroke(new BasicStroke(Math.max(1.5f, size / 16f)));
+        g.drawRect(x + inset, y + inset, size - inset * 2, size - inset * 2);
     }
 
     private boolean cellOccupied(int x, int y) {
@@ -184,9 +192,4 @@ public final class Board extends JComponent {
             && cells.get(localY).get(localX) != null;
     }
 
-    private static void drawText(Graphics2D g, FontMetrics metrics, String text,
-            int column, int row, int lineHeight) {
-        g.drawString(text, metrics.stringWidth(" ".repeat(column)),
-            metrics.getAscent() + row * lineHeight);
-    }
 }
