@@ -48,7 +48,7 @@ public class Startpanel extends JPanel{
         JPanel buttonPanel = new JPanel();
         buttonPanel.setLayout(new GridBagLayout());
         buttonPanel.setOpaque(false); // 투명 배경
-        buttonPanel.setPreferredSize(new Dimension(250, 350));
+        buttonPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
         Button startButton = new Button("CLASSIC", "SOLO PLAY") {
             @Override

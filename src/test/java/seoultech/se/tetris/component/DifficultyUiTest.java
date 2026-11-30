@@ -2,6 +2,7 @@ package seoultech.se.tetris.component;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
@@ -50,6 +51,22 @@ class DifficultyUiTest {
 
         owner.setting.exportSetting();
         assertEquals("Normal", owner.new Setting().getDifficulty());
+    }
+
+    @Test
+    void startMenuNaturalHeightKeepsFirstAndLastButtonsInsideTheList() throws Exception {
+        Startpanel start = new Startpanel(owner());
+        start.setSize(500, 600);
+        layoutTree(start);
+
+        Container classic = label(start, "CLASSIC").getParent();
+        Container exit = label(start, "EXIT").getParent();
+        assertSame(classic.getParent(), exit.getParent());
+        Container list = classic.getParent();
+        assertTrue(classic.getY() >= 8);
+        assertTrue(exit.getY() + exit.getHeight() <= list.getHeight() - 8);
+        assertTrue(list.getPreferredSize().height >= exit.getPreferredSize().height
+            + exit.getY() + 8);
     }
 
     @Test
@@ -219,5 +236,12 @@ class DifficultyUiTest {
             }
         }
         throw new AssertionError("Missing label with prefix: " + prefix);
+    }
+
+    private static void layoutTree(Container root) {
+        root.doLayout();
+        for (Component child : root.getComponents()) {
+            if (child instanceof Container container) layoutTree(container);
+        }
     }
 }
