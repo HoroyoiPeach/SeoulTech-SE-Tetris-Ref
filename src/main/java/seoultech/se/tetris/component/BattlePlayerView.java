@@ -8,6 +8,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.List;
@@ -18,6 +19,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import seoultech.se.tetris.attack.AttackRow;
 import seoultech.se.tetris.game.GameSnapshot;
+import seoultech.se.tetris.game.MatchOutcome;
 
 /** One player's board, points, next/held pieces and incoming rows on either battle screen. */
 final class BattlePlayerView extends JPanel {
@@ -26,6 +28,7 @@ final class BattlePlayerView extends JPanel {
     private static final Dimension BOARD_SIZE = new Dimension(180, 316);
     private final boolean classicSidebar;
     private final Board board = new Board();
+    private final JLabel result = new JLabel("", SwingConstants.CENTER);
     private final Nextblockpanel next = new Nextblockpanel();
     private final Nextblockpanel held = new Nextblockpanel();
     private final JLabel score = new JLabel("SCORE 0", SwingConstants.CENTER);
@@ -65,6 +68,12 @@ final class BattlePlayerView extends JPanel {
         if (!classicSidebar) heading.add(score, BorderLayout.EAST);
         add(heading, BorderLayout.NORTH);
         board.setName(componentPrefix + "Board");
+        board.setLayout(new GridBagLayout());
+        result.setName(componentPrefix + "Result");
+        result.setVisible(false);
+        result.setOpaque(true);
+        result.setFont(new Font(Font.MONOSPACED, Font.BOLD, 32));
+        board.add(result);
         board.setPreferredSize(classicSidebar ? BOARD_SIZE : new Dimension(180, 330));
 
         if (!classicSidebar) {
@@ -144,7 +153,36 @@ final class BattlePlayerView extends JPanel {
         incoming.showRows(attacks);
     }
 
+    void showOutcome(MatchOutcome outcome, boolean firstPlayer) {
+        if (outcome == null) {
+            result.setVisible(false);
+            return;
+        }
+        String text = switch (outcome) {
+            case DRAW -> "DRAW";
+            case LOCAL_WIN -> firstPlayer ? "WIN" : "LOSE";
+            case REMOTE_WIN -> firstPlayer ? "LOSE" : "WIN";
+        };
+        if (result.isVisible() && text.equals(result.getText())) return;
+        result.setText(text);
+        styleResult();
+        result.setVisible(true);
+    }
+
+    private void styleResult() {
+        Color color = switch (result.getText()) {
+            case "WIN" -> BattleChrome.gold();
+            case "LOSE" -> BattleChrome.alert();
+            default -> BattleChrome.text();
+        };
+        result.setForeground(color);
+        result.setBackground(BattleChrome.background());
+        result.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(color, 2),
+            BorderFactory.createEmptyBorder(3, 7, 3, 7)));
+    }
+
     void refreshTheme() {
+        if (result.isVisible()) styleResult();
         playerTitle.setForeground(accent());
         nextTitle.setForeground(BattleChrome.muted());
         holdTitle.setForeground(BattleChrome.muted());
@@ -172,6 +210,7 @@ final class BattlePlayerView extends JPanel {
             Math.min(getWidth() / 300f, getHeight() / 520f)));
         if (Math.abs(scale - hudScale) >= 0.01f) {
             hudScale = scale;
+            applyFontSize(result, 32f * scale);
             applyFontSize(playerTitle, 15f * scale);
             applyFontSize(nextTitle, 11f * scale);
             applyFontSize(holdTitle, 11f * scale);

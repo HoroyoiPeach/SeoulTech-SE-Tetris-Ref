@@ -1,6 +1,7 @@
 package seoultech.se.tetris.component;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Color;
@@ -16,8 +17,39 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import seoultech.se.tetris.game.MatchOutcome;
 
 class BattlePlayerViewLayoutTest {
+    @Test
+    void outcomeStaysCenteredInsideEachBoardWhenResizedAndClearsForRematch() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (BattlePlayerView view : new BattlePlayerView[] {
+                    BattlePlayerView.local("PLAYER 1", "test"), new BattlePlayerView("YOU", "test")}) {
+                Board board = named(view, "testBoard", Board.class);
+                JLabel result = named(view, "testResult", JLabel.class);
+                assertFalse(result.isVisible());
+                view.showOutcome(MatchOutcome.REMOTE_WIN, true);
+                for (int width : new int[]{160, 320, 560}) {
+                    view.setSize(width, 520);
+                    layoutTree(view);
+                    assertTrue(result.isVisible());
+                    assertEquals("LOSE", result.getText());
+                    assertTrue(result.getWidth() >= result.getPreferredSize().width);
+                    Rectangle area = SwingUtilities.convertRectangle(result.getParent(), result.getBounds(), board);
+                    assertTrue(new Rectangle(board.getSize()).contains(area));
+                    assertEquals(board.getWidth() / 2.0, area.getCenterX(), 1);
+                    assertEquals(board.getHeight() / 2.0, area.getCenterY(), 1);
+                }
+                view.showOutcome(MatchOutcome.REMOTE_WIN, false);
+                assertEquals("WIN", result.getText());
+                view.showOutcome(MatchOutcome.DRAW, false);
+                assertEquals("DRAW", result.getText());
+                view.showOutcome(null, false);
+                assertFalse(result.isVisible());
+            }
+        });
+    }
+
     @Test
     void boardKeepsNormalGameProportionsInWideBattleColumn() throws Exception {
         BattlePlayerView view = new BattlePlayerView("YOU", "own");
