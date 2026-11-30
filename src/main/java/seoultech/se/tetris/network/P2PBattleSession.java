@@ -458,6 +458,7 @@ public final class P2PBattleSession implements AutoCloseable {
         @Override public void onResumeRequested() { localLinkChanged(false); }
 
         @Override public void onRttUpdated(float millis) {
+            //System.out.printf("[%s][%s][%s] RTT = %.2f ms%n", java.time.LocalTime.now().withNano(0), host ? "HOST" : "CLIENT", phase, millis);
             boolean slow = millis >= network.getConfig().pauseThresholdMs();
             if (highLatency != slow) {
                 highLatency = slow;
