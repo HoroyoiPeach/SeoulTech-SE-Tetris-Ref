@@ -129,20 +129,62 @@ class LocalBattlePanelTest {
             assertFalse(panel.isRunning());
             assertEquals(MatchOutcome.DRAW,
                 panel.snapshot().decision().orElseThrow().outcome());
-            JLabel result = (JLabel) findNamed(panel, "matchResult");
-            assertNotNull(result);
-            assertTrue(result.getText().startsWith("DRAW"));
+            assertOutcome(panel, "player1Result", "DRAW");
+            assertOutcome(panel, "player2Result", "DRAW");
+            assertEquals(null, findNamed(panel, "matchResult"),
+                "the result belongs over each board instead of in the header");
 
             JButton newMatch = (JButton) findNamed(panel, "newMatchButton");
             assertNotNull(newMatch);
             newMatch.doClick();
             assertTrue(panel.isRunning());
             assertTrue(panel.snapshot().decision().isEmpty());
+            assertOutcomeHidden(panel, "player1Result");
+            assertOutcomeHidden(panel, "player2Result");
             assertEquals(1, panel.snapshot().remainingSeconds(),
                 "the rematch deadline must start from the current monotonic time");
             panel.stopMatch();
             return null;
         });
+    }
+
+    @Test
+    void eachBoardShowsItsOwnWinOrLoseResultInBothDirections() throws Exception {
+        ExistingFeatureFixture.onEdt(() -> {
+            assertDirectionalOutcome(true);
+            assertDirectionalOutcome(false);
+            return null;
+        });
+    }
+
+    private static void assertDirectionalOutcome(boolean firstWins) {
+        AtomicLong clock = new AtomicLong();
+        LocalBattlePanel panel = new LocalBattlePanel(Difficulty.NORMAL, 1,
+            GameMode.TIME_LIMIT, () -> {}, clock::get);
+        panel.startMatch();
+        int scoringKey = firstWins ? Maincontainer.HARD_DROP
+            : keyFor(LocalBattleKeyBindings.configured(), seoultech.se.tetris.game.GameCommand.HARD_DROP);
+        panel.dispatchKey(scoringKey);
+        clock.set(1_000_000_000L);
+        panel.dispatchKey(KeyEvent.VK_F12);
+
+        assertEquals(firstWins ? MatchOutcome.LOCAL_WIN : MatchOutcome.REMOTE_WIN,
+            panel.snapshot().decision().orElseThrow().outcome());
+        assertOutcome(panel, "player1Result", firstWins ? "WIN" : "LOSE");
+        assertOutcome(panel, "player2Result", firstWins ? "LOSE" : "WIN");
+    }
+
+    private static void assertOutcome(Container root, String name, String expected) {
+        JLabel result = (JLabel) findNamed(root, name);
+        assertNotNull(result, name);
+        assertEquals(expected, result.getText());
+        assertTrue(result.isVisible(), name);
+    }
+
+    private static void assertOutcomeHidden(Container root, String name) {
+        JLabel result = (JLabel) findNamed(root, name);
+        assertNotNull(result, name);
+        assertFalse(result.isVisible(), name);
     }
 
     @Test

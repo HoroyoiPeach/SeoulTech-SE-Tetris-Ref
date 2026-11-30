@@ -42,7 +42,6 @@ public final class LocalBattlePanel extends JPanel {
     private final BattlePlayerView firstView = BattlePlayerView.local("PLAYER 1", "player1");
     private final BattlePlayerView secondView;
     private final JLabel time = new JLabel("", SwingConstants.CENTER);
-    private final JLabel result = new JLabel("", SwingConstants.CENTER);
     private final JButton newMatch = new JButton("NEW MATCH");
     private final JButton menu = new JButton("MENU");
     private final Timer timer;
@@ -126,12 +125,8 @@ public final class LocalBattlePanel extends JPanel {
         time.setName("matchTime");
         time.setFont(new Font(Font.MONOSPACED, Font.BOLD, 14));
         time.setForeground(BattleChrome.gold());
-        result.setName("matchResult");
-        result.setFont(new Font(Font.MONOSPACED, Font.BOLD, 17));
-        result.setForeground(BattleChrome.cyan());
         header.add(title, BorderLayout.CENTER);
         header.add(time, BorderLayout.EAST);
-        header.add(result, BorderLayout.SOUTH);
         return header;
     }
 
@@ -268,7 +263,8 @@ public final class LocalBattlePanel extends JPanel {
 
     private void resetMatch() {
         match = new BattleMatch(matchConfig, timeLimit, nanoTime);
-        result.setText(" ");
+        firstView.showOutcome(null, true);
+        secondView.showOutcome(null, false);
         newMatch.setEnabled(false);
         resultSoundPlayed = false;
         publishedFirstLines = 0;
@@ -345,12 +341,8 @@ public final class LocalBattlePanel extends JPanel {
     }
 
     private void showDecision(MatchDecision decision) {
-        result.setText(switch (decision.outcome()) {
-            case LOCAL_WIN -> "PLAYER 1 WINS · ENTER OR NEW MATCH";
-            case REMOTE_WIN -> (computerOpponent ? "CPU WINS" : "PLAYER 2 WINS")
-                + " · ENTER OR NEW MATCH";
-            case DRAW -> "DRAW · ENTER OR NEW MATCH";
-        });
+        firstView.showOutcome(decision.outcome(), true);
+        secondView.showOutcome(decision.outcome(), false);
         newMatch.setEnabled(true);
     }
 

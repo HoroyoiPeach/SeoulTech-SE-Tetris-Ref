@@ -19,6 +19,8 @@ import javax.swing.SwingUtilities;
 import seoultech.se.tetris.Difficulty;
 import seoultech.se.tetris.GameMode;
 import seoultech.se.tetris.game.BattleMatchSnapshot;
+import seoultech.se.tetris.game.MatchDecision;
+import seoultech.se.tetris.game.MatchOutcome;
 import seoultech.se.tetris.score.ScoreStore;
 
 /**
@@ -289,9 +291,18 @@ public final class LocalBattleDesktopSmoke {
             BattleMatchSnapshot result = battle.snapshot();
             check(result.decision().isPresent() && result.stopped() && !battle.isRunning(),
                 mode + " must finalize exactly one shared match result");
-            JLabel resultLabel = (JLabel) named(battle, "matchResult");
-            check(resultLabel != null && !resultLabel.getText().isBlank(),
-                mode + " result must be visible to both players");
+            MatchDecision decision = result.decision().orElseThrow();
+            JLabel firstResult = (JLabel) named(battle, "player1Result");
+            JLabel secondResult = (JLabel) named(battle, "player2Result");
+            check(firstResult != null && secondResult != null,
+                mode + " must keep one result overlay inside each player board");
+            String expectedFirst = decision.outcome() == MatchOutcome.DRAW
+                ? "DRAW" : decision.outcome() == MatchOutcome.LOCAL_WIN ? "WIN" : "LOSE";
+            String expectedSecond = decision.outcome() == MatchOutcome.DRAW
+                ? "DRAW" : decision.outcome() == MatchOutcome.REMOTE_WIN ? "WIN" : "LOSE";
+            check(firstResult.isVisible() && secondResult.isVisible()
+                    && expectedFirst.equals(firstResult.getText()) && expectedSecond.equals(secondResult.getText()),
+                mode + " must label the winner and loser on their respective boards");
             JButton newMatch = (JButton) named(battle, "newMatchButton");
             check(newMatch != null && newMatch.isEnabled(),
                 mode + " result must enable a rematch");
@@ -310,6 +321,8 @@ public final class LocalBattleDesktopSmoke {
             check(restarted.firstPendingAttackRows().isEmpty()
                     && restarted.secondPendingAttackRows().isEmpty(),
                 mode + " rematch must reset both attack queues");
+            check(!firstResult.isVisible() && !secondResult.isVisible(),
+                mode + " rematch must clear both board result overlays");
             check(boardLayout(frame, battle).equals(playingLayout),
                 mode + " rematch must restore the same game-board bounds");
 
