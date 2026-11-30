@@ -2,6 +2,12 @@
 
 평가 대상은 Java 21 런타임을 포함한 **macOS 26 이상 · Apple Silicon** 앱이다. 후보 묶음의 `manifest.json`에서 실제 소스 커밋, 앱 ZIP의 SHA-256, 양쪽 OS의 검사 결과와 GitHub Actions 실행 주소를 확인한다. 중간 제출 태그 `v0.1.0-req2.3`의 결과는 [이전 검증 보고서](verification.md)에 보관한다.
 
+## 공개 버전과 최신 증빙
+
+아래 증빙의 소스 기준은 `372c0c2`이고 당시 공개 실행 파일은 [v0.2.0](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/releases/tag/v0.2.0)이다. [최신 Windows CI](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/actions/runs/46420014660)는 JUnit 259개 통과와 LINE 4,151/4,687(88.56%)을 기록했다. 같은 실행의 macOS 작업은 취소됐다. [팀 커버리지 문서](evidence/req3-code-coverage/req3-code-coverage.md)는 별도 집계인 4,151/4,688(88.55%)을 기록한다.
+
+[정상 접속](evidence/req3-p2p-connection/Normal%20P2P%20connection.mp4) · [네트워크 예외](evidence/req3-p2p-connection/Network%20exception%20P2P%20connection.mp4) · [시연 가이드 ZIP](final-evaluation-guide.zip)
+
 ## 평가자가 확인할 순서
 
 1. 후보 ZIP을 풀고 `app/` 안의 macOS ZIP도 압축 해제한다. `SeoulTech Tetris.app`을 더블클릭한다. 메뉴에서 `CLASSIC` 또는 `ITEM`으로 1인 게임을 확인한다.
@@ -16,8 +22,8 @@
 | 자동 회귀·커버리지·실제 창 | 후보 커밋에서 Windows·macOS의 `build desktopSmoke packageRelease`가 통과해야 묶음을 생성한다. OS별 JUnit 원본, JaCoCo XML·HTML, 화면 검사·분포 자료는 ZIP의 `checks/`에 들어간다. `build`는 전체 줄 커버리지 70%와 별도 JVM의 회귀 검사 커버리지 수집을 검사한다. |
 | Mac에서 내려받은 앱의 첫 실행 | 게임 소스가 같은 `9626c57`의 앱은 로컬에서 실행됐고 1인·로컬 2인·P2P 진입을 통과했다. 전달한 Mac 앱 ZIP의 SHA-256은 `f3496777f3082489bc3ca1cdae82304a3c801d71206c0a088e45389340ae8204`이다. 앱은 ad-hoc 서명이었고, `syspolicy_check distribution`이 공증 티켓 누락을 보고했으며 `spctl --assess --type execute`가 거부했다. 외부 배포용 앱에 Developer ID 서명과 공증을 적용하고, 최종 ZIP을 내려받아 기본 보안 설정에서 Finder 첫 실행을 확인해야 한다. [Apple 배포 서명 안내](https://developer.apple.com/developer-id/) |
 | 같은 컴퓨터의 P2P 검증 | 게임 코드 `be8475a`에서 Mac 두 창의 방향별 20회 최댓값은 24.83ms와 27.84ms였다. 측정 조건과 지연·단절 재현은 [P2P 검증 기록](p2p-network-verification.md)에 있다. |
-| 실물 두 PC와 최소 사양 | 서로 다른 PC에서의 실측은 아직 진행하지 않았다. 세 모드의 양방향 지연과 200ms 충족 여부를 [실기 절차](lan-acceptance.md)에 따라 기록해야 한다. 실행을 확인한 장비는 M1·8GB이며 과제 최소 사양(CPU 1.2GHz·RAM 1GB·여유 디스크 500MB)에서의 실행은 미확인이다. |
-| 최종 제출 | 팀이 실제 두 PC 결과와 동료 리뷰를 확인한 뒤 승인한 커밋에 태그를 붙이고, 그 커밋의 후보 ZIP·체크섬을 함께 제공한다. 공개 배포본을 다시 받아 앱 실행과 SHA-256을 확인한 뒤 제출 이력에 연결한다. |
+| 실물 두 PC와 최소 사양 | Windows–Mac 실제 대전은 팀이 확인했다. 세 모드의 양방향 지연과 200ms 충족 여부를 [실기 절차](lan-acceptance.md)에 따라 기록해야 한다. 실행을 확인한 장비는 M1·8GB이며 과제 최소 사양(CPU 1.2GHz·RAM 1GB·여유 디스크 500MB)에서의 실행은 미확인이다. |
+| 최종 제출 | v0.2.0 실행 파일은 공개되었고 이후 main에는 발표·검사 자료가 추가됐다. 공개 배포본을 다시 받아 앱 실행과 SHA-256을 확인한 뒤 제출 이력에 연결한다. |
 
 ## 같은 커밋으로 묶음 만들기
 

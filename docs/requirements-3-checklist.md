@@ -1,5 +1,13 @@
 # 기말 요구사항 대조표
 
+## 현재 평가 기준
+
+아래 증빙의 소스 기준은 `372c0c2`이고 당시 공개 실행 파일은 [v0.2.0](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/releases/tag/v0.2.0)이다. [최신 Windows CI](https://github.com/HoroyoiPeach/SeoulTech-SE-Tetris-Ref/actions/runs/46420014660)는 JUnit 259개 통과와 LINE 4,151/4,687(88.56%)을 기록했다. 같은 실행의 macOS 작업은 취소됐다. [팀 커버리지 문서](evidence/req3-code-coverage/req3-code-coverage.md)는 별도 집계인 4,151/4,688(88.55%)을 기록한다.
+
+[정상 접속](evidence/req3-p2p-connection/Normal%20P2P%20connection.mp4) · [네트워크 예외](evidence/req3-p2p-connection/Network%20exception%20P2P%20connection.mp4) · [시연 가이드 ZIP](final-evaluation-guide.zip)
+
+## 이전 버전 검사 이력
+
 **게임 코드 `be8475a`의 2026-11-24 검증 결과:** macOS에서 JUnit 245개가 통과했고, 실패·건너뜀은 0개였다. 전체 제품 코드의 줄 커버리지는 3,961줄 중 3,564줄(89.98%)이다. 최종 후보 커밋의 결과는 제출 묶음의 `manifest.json`과 OS별 `checks/`에서 확인한다. [실행 기록](p2p-network-verification.md#브랜치-2-재검증--2026-11-24)
 
 ## 1·2차 기능 회귀
@@ -21,8 +29,8 @@
 | 3·5쪽 · R3-03 | 아이템 대전에서도 일반 줄 공격 적용. 더 쌓을 수 없는 쪽이 지고 시간 만료 시 높은 점수가 이긴다. 팀 규칙은 만료 동점·동시 패배를 무승부로 처리하고 아이템 효과로 직접 지운 행을 공격에서 제외한다. | [경기 상태][match] · [승패 판정][judge] · [시간·동시 공격·효과 검사][matchtest] | 세 모드 자동검사 통과 |
 | 8~10쪽 · R3-04 | 접속 상태와 호스트 IP 표시, 클라이언트의 최근 성공 IP 복원. 호스트가 모드를 선택하고 두 명 모두 준비해야 시작한다. 양쪽이 결과 화면에서 승패·점수를 확인한 뒤 로비에서 재접속 없이 다시 시작한다. | [P2P 화면][panel] · [두 화면 버튼·키 검사][paneltest] · [재대전 검사][sessiontest] | 실제 TCP를 사용한 한 PC 자동검사 통과 |
 | 9쪽 · R3-05 | 자기·상대 보드에 양쪽 입력과 경기 상태가 반영된다. **같은 LAN에서 키 입력부터 상대 화면 표시까지 양방향 200ms 이하** | [상태 동기화][session] · [패킷 변환 검사][codectest] · [측정 기록](p2p-network-verification.md) | 같은 Mac의 두 창에서 각 20회, 최대 24.83ms·27.84ms. **두 PC 실측 대기** |
-| 10쪽 · R3-06 | 느려지면 경고, 단절되면 사유 표시 후 최초 접속 화면으로 복귀. 취소 후 재시도와 재접속 가능. 팀 기준은 왕복시간 999ms 이상 경고, 무수신 999ms 정지, 무수신 10초 종료다. | [통신 규칙](p2p-network-gui-specification.md) · [지속 지연][slowtest] · [한 방향 단절][cuttest] · [접속 취소][canceltest] | TCP 지연·단절·회복 자동검사 통과. 실제 LAN 저하 시연 대기 |
-| 13~14쪽 · R3-07 | 기존 기능 유지, 단위 테스트·전체 줄 커버리지 70% 이상, 팀 아이템 명세, 기여·리뷰 이력, 실행 가능한 인수 버전 제공 | [Gradle 검사][gradle] · [OS별 CI][ci] · [팀 기여·리뷰](project-management.md#기말-개발과-리뷰) · [후보 인수](final-acceptance.md) | 기존 macOS 검증 기록 있음. 최종 후보의 두 OS 검사·동료 리뷰·실기 인수·공개 배포 증빙 대기 |
+| 10쪽 · R3-06 | 느려지면 경고, 단절되면 사유 표시 후 최초 접속 화면으로 복귀. 취소 후 재시도와 재접속 가능. 팀 기준은 왕복시간 999ms 이상 경고, 무수신 999ms 정지, 무수신 10초 종료다. | [통신 규칙](p2p-network-gui-specification.md) · [지속 지연][slowtest] · [한 방향 단절][cuttest] · [접속 취소][canceltest] | TCP 지연·단절·회복 자동검사 통과. 네트워크 예외 시연 영상 추가 |
+| 13~14쪽 · R3-07 | 기존 기능 유지, 단위 테스트·전체 줄 커버리지 70% 이상, 팀 아이템 명세, 기여·리뷰 이력, 실행 가능한 인수 버전 제공 | [Gradle 검사][gradle] · [OS별 CI][ci] · [팀 기여·리뷰](project-management.md#기말-개발과-리뷰) · [후보 인수](final-acceptance.md) | v0.2.0 배포 완료. 최신 main은 Windows 검사 성공·macOS 작업 취소. 실제 양방향 지연 수치 보강 필요 |
 
 3차 7·11쪽은 구현 팁이다. 12쪽의 컴퓨터 대전·채팅·다인 대전은 선택 과제이며 이번 제출 범위에서 제외했다.
 
