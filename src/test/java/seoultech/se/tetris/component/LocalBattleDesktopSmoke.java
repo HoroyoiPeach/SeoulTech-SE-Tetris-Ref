@@ -109,11 +109,15 @@ public final class LocalBattleDesktopSmoke {
     }
 
     private static LocalBattlePanel enter(Maincontainer frame, GameMode mode, boolean cpu) throws Exception {
+        return cpu ? enterCpu(frame, mode, CpuLevel.NORMAL, null) : enterLocal(frame, mode);
+    }
+
+    private static LocalBattlePanel enterLocal(Maincontainer frame, GameMode mode) throws Exception {
         return onEdt(() -> {
             Startpanel start = find(frame.getContentPane(), Startpanel.class,
                 candidate -> candidate.isShowing());
             check(start != null, "the actual application must show its start menu");
-            chooseStart(start, cpu ? "CPU BATTLE" : "LOCAL BATTLE");
+            chooseStart(start, "LOCAL BATTLE");
 
             check(button(frame.getContentPane(), "CLASSIC") != null,
                 "local battle mode selection must offer Classic");
@@ -134,6 +138,40 @@ public final class LocalBattleDesktopSmoke {
             check(battle.snapshot().first().mode() == mode
                     && battle.snapshot().second().mode() == mode,
                 mode + " selection must configure both engines with the selected mode");
+            return battle;
+        });
+    }
+
+    private static LocalBattlePanel enterCpu(Maincontainer frame, GameMode mode, CpuLevel level,
+            Path levelEvidence) throws Exception {
+        return onEdt(() -> {
+            Startpanel start = find(frame.getContentPane(), Startpanel.class,
+                candidate -> candidate.isShowing());
+            check(start != null, "the actual application must show its start menu");
+            chooseStart(start, "CPU BATTLE");
+            check(button(frame.getContentPane(), mode.displayName().toUpperCase()) != null,
+                "CPU battle must first offer a game mode");
+            button(frame.getContentPane(), mode.displayName().toUpperCase()).doClick();
+
+            for (CpuLevel choice : CpuLevel.values()) {
+                check(button(frame.getContentPane(), choice.name()) != null,
+                    "CPU battle must offer level " + choice);
+            }
+            check(button(frame.getContentPane(), "BACK") != null,
+                "CPU level selection must return to the mode choices");
+            if (levelEvidence != null) capture(frame, levelEvidence);
+            button(frame.getContentPane(), level.name()).doClick();
+
+            Component selected = named(frame.getContentPane(), "localBattlePanel");
+            check(selected instanceof LocalBattlePanel && selected.isShowing(),
+                level + " CPU selection must show the battle screen");
+            LocalBattlePanel battle = (LocalBattlePanel) selected;
+            check(battle.isRunning() && battle.cpuLevel() == level,
+                "the selected CPU level must control the running opponent");
+            JLabel controls = find(battle, JLabel.class,
+                candidate -> "opponentControls".equals(candidate.getName()));
+            check(controls != null && controls.getText().contains("CPU  " + level),
+                "the battle HUD must show the active CPU level");
             return battle;
         });
     }
@@ -363,23 +401,30 @@ public final class LocalBattleDesktopSmoke {
                 finishWithSyntheticHardDrops(battle, mode);
                 verifyResultRematchAndExit(frame, battle, mode, evidence, baselineScores, playingLayout);
             }
-            LocalBattlePanel cpu = enter(frame, GameMode.ITEM_RUSH, true);
-            BoardLayout cpuPlayingLayout = onEdt(() -> boardLayout(frame, cpu));
-            var initial = onEdt(() -> cpu.snapshot().second().fixedCells());
-            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(14);
-            while (onEdt(() -> cpu.snapshot().second().fixedCells().equals(initial))) {
-                check(System.nanoTime() < deadline, "a live CPU must place a piece without player input");
-                Thread.sleep(50);
+            for (CpuLevel level : CpuLevel.values()) {
+                Path levelEvidence = evidence.resolveSibling("cpu-level.png");
+                LocalBattlePanel cpu = enterCpu(frame, GameMode.ITEM_RUSH, level,
+                    level == CpuLevel.NORMAL ? levelEvidence : null);
+                BoardLayout cpuPlayingLayout = onEdt(() -> boardLayout(frame, cpu));
+                var initial = onEdt(() -> cpu.snapshot().second().fixedCells());
+                long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(16);
+                while (onEdt(() -> cpu.snapshot().second().fixedCells().equals(initial))) {
+                    check(System.nanoTime() < deadline,
+                        level + " CPU must place a piece without player input");
+                    Thread.sleep(50);
+                }
+                onEdt(() -> {
+                    check(boardLayout(frame, cpu).equals(cpuPlayingLayout),
+                        "CPU actions must not move or resize either game board");
+                    if (level == CpuLevel.NORMAL) capture(frame, evidence.resolve("cpu-item-rush.png"));
+                    return null;
+                });
+                finishWithSyntheticHardDrops(cpu, GameMode.ITEM_RUSH);
+                Path resultEvidence = evidence.resolveSibling("cpu-battle").resolve(level.name().toLowerCase());
+                Files.createDirectories(resultEvidence);
+                verifyResultRematchAndExit(frame, cpu, GameMode.ITEM_RUSH, resultEvidence,
+                    baselineScores, cpuPlayingLayout);
             }
-            onEdt(() -> {
-                check(boardLayout(frame, cpu).equals(cpuPlayingLayout),
-                    "CPU actions must not move or resize either game board");
-                capture(frame, evidence.resolve("cpu-item-rush.png"));
-                return null;
-            });
-            finishWithSyntheticHardDrops(cpu, GameMode.ITEM_RUSH);
-            verifyResultRematchAndExit(frame, cpu, GameMode.ITEM_RUSH, evidence.resolveSibling("cpu-battle"),
-                baselineScores, cpuPlayingLayout);
 
         } finally {
             onEdt(() -> {

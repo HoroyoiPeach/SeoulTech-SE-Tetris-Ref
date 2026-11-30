@@ -55,6 +55,7 @@ public final class LocalBattlePanel extends JPanel {
     private int publishedFirstLines;
     private int publishedSecondLines;
     private final boolean computerOpponent;
+    private final CpuLevel cpuLevel;
     private final CpuOpponent cpu;
 
     public LocalBattlePanel(Maincontainer owner, GameMode mode, Runnable onMenu) {
@@ -64,21 +65,34 @@ public final class LocalBattlePanel extends JPanel {
     public LocalBattlePanel(Maincontainer owner, GameMode mode, Runnable onMenu,
             boolean computerOpponent) {
         this(Objects.requireNonNull(owner, "owner").getDifficulty(), owner.getTimeLimitSeconds(),
-            mode, onMenu, System::nanoTime, owner.audio(), computerOpponent);
+            mode, onMenu, System::nanoTime, owner.audio(), computerOpponent ? CpuLevel.NORMAL : null);
+    }
+
+    public LocalBattlePanel(Maincontainer owner, GameMode mode, Runnable onMenu,
+            CpuLevel cpuLevel) {
+        this(Objects.requireNonNull(owner, "owner").getDifficulty(), owner.getTimeLimitSeconds(),
+            mode, onMenu, System::nanoTime, owner.audio(), Objects.requireNonNull(cpuLevel, "cpuLevel"));
     }
 
     LocalBattlePanel(Difficulty difficulty, int timeLimitSeconds, GameMode mode, Runnable onMenu,
             LongSupplier nanoTime) {
-        this(difficulty, timeLimitSeconds, mode, onMenu, nanoTime, GameAudio.shared(), false);
+        this(difficulty, timeLimitSeconds, mode, onMenu, nanoTime, GameAudio.shared(), null);
     }
 
     LocalBattlePanel(Difficulty difficulty, int timeLimitSeconds, GameMode mode, Runnable onMenu,
             LongSupplier nanoTime, boolean computerOpponent) {
-        this(difficulty, timeLimitSeconds, mode, onMenu, nanoTime, GameAudio.shared(), computerOpponent);
+        this(difficulty, timeLimitSeconds, mode, onMenu, nanoTime, GameAudio.shared(),
+            computerOpponent ? CpuLevel.NORMAL : null);
+    }
+
+    LocalBattlePanel(Difficulty difficulty, int timeLimitSeconds, GameMode mode, Runnable onMenu,
+            LongSupplier nanoTime, CpuLevel cpuLevel) {
+        this(difficulty, timeLimitSeconds, mode, onMenu, nanoTime, GameAudio.shared(),
+            Objects.requireNonNull(cpuLevel, "cpuLevel"));
     }
 
     private LocalBattlePanel(Difficulty difficulty, int timeLimitSeconds, GameMode mode, Runnable onMenu,
-            LongSupplier nanoTime, GameAudio audio, boolean computerOpponent) {
+            LongSupplier nanoTime, GameAudio audio, CpuLevel cpuLevel) {
         super(new BorderLayout(6, 6));
         setName("localBattlePanel");
         setOpaque(false);
@@ -86,7 +100,8 @@ public final class LocalBattlePanel extends JPanel {
         this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
         this.onMenu = Objects.requireNonNull(onMenu, "onMenu");
         this.audio = Objects.requireNonNull(audio, "audio");
-        this.computerOpponent = computerOpponent;
+        this.cpuLevel = cpuLevel;
+        this.computerOpponent = cpuLevel != null;
         secondView = BattlePlayerView.local(computerOpponent ? "CPU" : "PLAYER 2", "player2");
         GameMode safeMode = Objects.requireNonNull(mode, "mode");
         Difficulty safeDifficulty = Objects.requireNonNull(difficulty, "difficulty");
@@ -97,7 +112,7 @@ public final class LocalBattlePanel extends JPanel {
         timer = new Timer(1, event -> timerFired(event.getActionCommand()));
         timer.setRepeats(false);
         cpu = computerOpponent
-            ? new CpuOpponent(() -> match.snapshot().second(), this::handleCpuCommand) : null;
+            ? new CpuOpponent(() -> match.snapshot().second(), this::handleCpuCommand, cpuLevel) : null;
 
         add(header(safeMode), BorderLayout.NORTH);
         JPanel players = new JPanel(new GridLayout(1, 2, 6, 0));
@@ -136,9 +151,12 @@ public final class LocalBattlePanel extends JPanel {
         JPanel controls = new JPanel(new GridLayout(2, 1));
         controls.setOpaque(false);
         controls.add(controlLabel("P1  " + keys.firstSummary()));
-        controls.add(controlLabel(computerOpponent
-            ? "CPU  AUTO PLAY · 0.7 SEC / ACTION  ·  PAUSE " + KeyEvent.getKeyText(keys.pauseKey())
-            : "P2  " + keys.secondSummary() + "  ·  PAUSE " + KeyEvent.getKeyText(keys.pauseKey())));
+        JLabel opponentControls = controlLabel(computerOpponent
+            ? "CPU  " + cpuLevel + " · " + String.format("%.1f", cpuLevel.delayMillis() / 1_000.0)
+                + " SEC / ACTION  ·  PAUSE " + KeyEvent.getKeyText(keys.pauseKey())
+            : "P2  " + keys.secondSummary() + "  ·  PAUSE " + KeyEvent.getKeyText(keys.pauseKey()));
+        opponentControls.setName("opponentControls");
+        controls.add(opponentControls);
         footer.add(controls, BorderLayout.CENTER);
 
         JPanel actions = new JPanel(new GridLayout(1, 2, 4, 0));
@@ -243,6 +261,10 @@ public final class LocalBattlePanel extends JPanel {
 
     boolean isCpuRunning() {
         return cpu != null && cpu.isRunning();
+    }
+
+    CpuLevel cpuLevel() {
+        return cpuLevel;
     }
 
     private void handleCpuCommand(GameCommand command) {

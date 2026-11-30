@@ -1,6 +1,7 @@
 package seoultech.se.tetris.component;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
@@ -16,6 +17,16 @@ import org.junit.jupiter.api.Test;
 import seoultech.se.tetris.GameMode;
 
 class LocalBattleModePanelTest {
+    @Test
+    void stylingTheSameButtonTwiceInstallsOneConfirmationAction() {
+        JButton button = new JButton("PLAY");
+
+        MenuButtons.styleActionButton(button);
+        MenuButtons.styleActionButton(button);
+
+        assertEquals(1, button.getActionListeners().length);
+    }
+
     @Test
     void mouseAndKeyboardSelectTheSameModesAndEscapeReturns() throws Exception {
         ExistingFeatureFixture.onEdt(() -> {
@@ -81,6 +92,43 @@ class LocalBattleModePanelTest {
                     }
                 }
             }
+            return null;
+        });
+    }
+
+    @Test
+    void cpuLevelPickerDefaultsToNormalAndSupportsMouseKeyboardAndBack() throws Exception {
+        ExistingFeatureFixture.onEdt(() -> {
+            List<CpuLevel> selected = new ArrayList<>();
+            List<String> exits = new ArrayList<>();
+            var panel = new CpuLevelPanel(selected::add, () -> exits.add("back"));
+            List<JButton> choices = Arrays.stream(panel.getComponents())
+                .filter(JButton.class::isInstance).map(JButton.class::cast).toList();
+
+            assertEquals(List.of("EASY", "NORMAL", "HARD", "BACK"),
+                choices.stream().map(JButton::getText).toList());
+            assertEquals(List.of("cpuLevel.EASY", "cpuLevel.NORMAL", "cpuLevel.HARD", "cpuLevel.BACK"),
+                choices.stream().map(JButton::getName).toList());
+            JLabel hint = Arrays.stream(panel.getComponents())
+                .filter(JLabel.class::isInstance).map(JLabel.class::cast)
+                .filter(label -> "cpuLevelHint".equals(label.getName())).findFirst().orElseThrow();
+            assertEquals("NORMAL · BALANCED CPU", hint.getText());
+
+            panel.focusDefault();
+            for (var listener : choices.get(1).getFocusListeners()) {
+                listener.focusGained(new java.awt.event.FocusEvent(choices.get(1),
+                    java.awt.event.FocusEvent.FOCUS_GAINED));
+            }
+            chooseWithKey(choices.get(1), JComponent.WHEN_FOCUSED, KeyEvent.VK_ENTER);
+            choices.get(0).doClick(0);
+            choices.get(2).doClick(0);
+            assertEquals(List.of(CpuLevel.NORMAL, CpuLevel.EASY, CpuLevel.HARD), selected);
+
+            choices.get(3).doClick(0);
+            chooseWithKey(panel, JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, KeyEvent.VK_ESCAPE);
+            assertEquals(List.of("back", "back"), exits);
+            assertTrue(choices.stream().allMatch(button ->
+                button.getPreferredSize().equals(new Dimension(250, 45))));
             return null;
         });
     }

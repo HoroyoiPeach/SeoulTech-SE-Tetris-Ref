@@ -19,6 +19,7 @@ import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import seoultech.se.tetris.Difficulty;
 import seoultech.se.tetris.GameMode;
@@ -26,6 +27,32 @@ import seoultech.se.tetris.attack.AttackRow;
 import seoultech.se.tetris.game.MatchOutcome;
 
 class LocalBattlePanelTest {
+    @ParameterizedTest
+    @EnumSource(CpuLevel.class)
+    void selectedCpuLevelControlsTheOpponentAndSurvivesRematch(CpuLevel level) throws Exception {
+        ExistingFeatureFixture.onEdt(() -> {
+            AtomicLong clock = new AtomicLong();
+            LocalBattlePanel panel = new LocalBattlePanel(Difficulty.NORMAL, 1,
+                GameMode.TIME_LIMIT, () -> {}, clock::get, level);
+            assertEquals(level, panel.cpuLevel());
+            JLabel controls = (JLabel) findNamed(panel, "opponentControls");
+            assertNotNull(controls);
+            assertTrue(controls.getText().contains("CPU  " + level));
+            assertTrue(controls.getText().contains(String.format("%.1f", level.delayMillis() / 1_000.0)
+                + " SEC / ACTION"));
+
+            panel.startMatch();
+            assertTrue(panel.isCpuRunning());
+            clock.set(1_000_000_000L);
+            panel.dispatchKey(KeyEvent.VK_F12);
+            ((JButton) findNamed(panel, "newMatchButton")).doClick();
+            assertEquals(level, panel.cpuLevel());
+            assertTrue(panel.isCpuRunning());
+            panel.stopMatch();
+            return null;
+        });
+    }
+
     @Test
     void remappedEnterEscapeAndTabRemainGameplayKeysBeforeUiShortcuts() throws Exception {
         int[] original = currentKeys();

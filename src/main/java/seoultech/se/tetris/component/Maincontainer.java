@@ -196,15 +196,26 @@ public class Maincontainer extends JFrame{
     }
 
     private void enterBattleModes(boolean computerOpponent) {
-        LocalBattleModePanel modes = new LocalBattleModePanel(mode -> enterBattle(mode, computerOpponent),
-            this::returnFromLocalBattle, computerOpponent);
+        LocalBattleModePanel modes = new LocalBattleModePanel(mode -> {
+            if (computerOpponent) enterCpuLevel(mode);
+            else enterBattle(mode, false, CpuLevel.NORMAL);
+        }, this::returnFromLocalBattle, computerOpponent);
         showBattleCard(modes, "LocalBattleModes");
         modes.focusChoice(0);
     }
 
-    private void enterBattle(GameMode mode, boolean computerOpponent) {
+    private void enterCpuLevel(GameMode mode) {
+        CpuLevelPanel levels = new CpuLevelPanel(
+            level -> enterBattle(mode, true, level), () -> enterBattleModes(true));
+        showBattleCard(levels, "CpuLevel");
+        levels.focusDefault();
+    }
+
+    private void enterBattle(GameMode mode, boolean computerOpponent, CpuLevel cpuLevel) {
         sizeWindowForGame(true);
-        localBattlePanel = new LocalBattlePanel(this, mode, this::returnFromLocalBattle, computerOpponent);
+        localBattlePanel = computerOpponent
+            ? new LocalBattlePanel(this, mode, this::returnFromLocalBattle, cpuLevel)
+            : new LocalBattlePanel(this, mode, this::returnFromLocalBattle, false);
         showBattleCard(localBattlePanel, "LocalBattle");
         localBattlePanel.startMatch();
         localBattlePanel.requestFocusInWindow();
